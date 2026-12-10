@@ -18,7 +18,7 @@ import (
 // A network that lets github.com through and nothing else (a company's
 // allow list: ssharpcc on X) can't reach usemagpie.ai's feed. When the
 // default feed fails, the newest release is read from GitHub itself:
-// yetone/magpie-releases' API, or, when the API is rate-limited, the
+// kargnas/magpie-releases' API, or, when the API is rate-limited, the
 // release page's redirect and the SHA256SUMS beside the files. Nothing
 // is configured. The result goes through Release.verify like the feed's,
 // and here a release must be signed whatever its version: the feed is the
@@ -26,10 +26,10 @@ import (
 // feed. The files themselves are on github.com (Asset.GitHub), which
 // download already takes, with its API route.
 //
-// The Stable and Daily channels are the site's choice (a release a week,
-// a release a day), which GitHub's own release list can't give. The site
-// makes the pick and .github/workflows/channels.yml copies it each hour to
-// GitHub, as <channel>.json on yetone/magpie's channels branch
+// The Stable and Daily channels are a release a week and a release a day,
+// which GitHub's own release list can't give. kargnas/magpie-releases'
+// release workflow writes each pick, the Korean build of yetone/magpie's
+// own pick, as <channel>.json on its channels branch
 // (channelsRepo, channelsRef): on Stable or Daily the release GitHub gives
 // is that pick's tag, never the newest (coldin04 on X: GitHub only on
 // Daily still asked usemagpie.ai, and couldn't update without it). The
@@ -37,7 +37,7 @@ import (
 // signature as any other release is.
 
 // releaseRepo is where releases are published.
-const releaseRepo = "yetone/magpie-releases"
+const releaseRepo = "kargnas/magpie-releases"
 
 // feedWait is how long the feed has to answer when GitHub stands behind
 // it: a network that drops usemagpie.ai's packets would otherwise hold
@@ -54,7 +54,7 @@ const maxSmall = 1 << 20
 // <channel>.json ({"version": "0.1.5000", "urgent": false}) on that
 // branch. Vars for tests.
 var (
-	channelsRepo = "yetone/magpie"
+	channelsRepo = "kargnas/magpie-releases"
 	channelsRef  = "channels"
 )
 

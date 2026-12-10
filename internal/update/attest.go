@@ -27,7 +27,7 @@ import (
 
 // A release file is also checked against its GitHub build attestation
 // (ArcticLampyrid on X: a key of our own is a weaker root of trust than a
-// platform's signature). Release CI (yetone/magpie-releases, release.yml)
+// platform's signature). Release CI (kargnas/magpie-releases, release.yml)
 // attests every file with actions/attest-build-provenance: a SLSA
 // provenance statement, signed through Sigstore's public good instance with
 // the run's own GitHub identity, which GitHub stores and serves at
@@ -44,7 +44,7 @@ import (
 //   - a certificate chained to Sigstore's Fulcio, with a signed certificate
 //     timestamp and a Rekor entry, so it was valid when it signed;
 //   - the issuer https://token.actions.githubusercontent.com, a subject of
-//     release.yml in yetone/magpie-releases on its main branch or a v* tag,
+//     release.yml in kargnas/magpie-releases on its main branch or a v* tag,
 //     and that repository as the certificate's source (a workflow of
 //     another repo, or another file, is refused);
 //   - a statement whose subject is the file's digest.
@@ -88,8 +88,9 @@ import (
 // (yetone/magpie-releases 9213fbd).
 const firstAttested = "0.1.3891"
 
-// attestRepo is where the attestations are stored and what they must name.
-const attestRepo = "yetone/magpie-releases"
+// attestRepo is where the attestations are stored and what they must name;
+// a var for tests.
+var attestRepo = "kargnas/magpie-releases"
 
 //go:embed attest_root.json
 var attestRootJSON []byte

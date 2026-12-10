@@ -102,8 +102,8 @@ func updateMirrorCmd(args []string) error {
 			return err
 		}
 	}
-	// Settings' update source decides where the mirror is used at all
-	switch s.UpdateSource {
+	// the update source decides where the mirror is used at all
+	switch update.Source() {
 	case settings.UpdateSourceSite:
 		fmt.Println("updates are read and downloaded from usemagpie.ai alone (update source: usemagpie.ai only), so no mirror is used")
 		return nil

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -15,23 +16,23 @@ import (
 // its answer, the site, a proxy, a mirror, could swap a file and the hash
 // beside it. Release CI signs "magpie release <version>\n" followed by the
 // release's SHA256SUMS with a private key that lives only as the
-// UPDATE_SIGNING_KEY secret of yetone/magpie-releases; the feed carries the
+// UPDATE_SIGNING_KEY secret of kargnas/magpie-releases; the feed carries the
 // SHA256SUMS text and the signature (Release.Signed), and magpie checks it
-// against signingKey, below, which is built into the binary. A file's hash is
+// against signingKeys, below, which are built into the binary. A file's hash is
 // then the one the signed list gives, and a feed hash that differs is refused.
 //
-// Versions from firstSigned on must carry a valid signature. A build that
-// holds the key is a release from firstSigned on and only moves to a newer
-// one, so every update it takes is of the signed era; the older releases
-// (and the first update into the signed era, taken by a binary that has no
-// key yet) are checked by SHA-256 from the feed as before.
+// Every version must carry a valid signature: kargnas/magpie-releases signed
+// its releases from the first one.
 
-// signingKey is the public half (base64, raw 32 bytes) of the release
-// signing key. A var for tests.
-var signingKey = "3XuYQEohIRDF+zxGQry1iXGZ1cfKYFX3vsST6GSSbYQ="
+// signingKeys are the public halves (base64, raw 32 bytes) of the release
+// signing keys: the key release CI signs with, then a key kept offline. A
+// release signed by any of them is trusted, so a release signed with the
+// offline key can ship a build that holds a new CI key. A var for tests.
+var signingKeys = []string{"I0Vr4aLhjNjuG/m39JpTwuj5tGHFXQlG3PUaXPR8EsY=", "UlUADNZFWL0b+Ay4sH17fh82YImOhHftkW3Y9BLe99Y="}
 
-// firstSigned is the first release published with a SHA256SUMS.sig.
-const firstSigned = "0.1.3862"
+// firstSigned is the first release published with a SHA256SUMS.sig: every
+// one is.
+const firstSigned = "0.0.0"
 
 // Signed is a release's SHA256SUMS as published and its ed25519 signature
 // (base64).
@@ -62,16 +63,20 @@ func (rel *Release) verify() error {
 		}
 		return nil
 	}
-	pub, err := base64.StdEncoding.DecodeString(signingKey)
-	if err != nil || len(pub) != ed25519.PublicKeySize {
-		return errors.New("update signing key is not valid")
+	pubs := make([]ed25519.PublicKey, 0, len(signingKeys))
+	for _, k := range signingKeys {
+		pub, err := base64.StdEncoding.DecodeString(k)
+		if err != nil || len(pub) != ed25519.PublicKeySize {
+			return errors.New("update signing key is not valid")
+		}
+		pubs = append(pubs, pub)
 	}
 	sig, err := base64.StdEncoding.DecodeString(strings.TrimSpace(rel.Signed.Sig))
 	if err != nil || len(sig) != ed25519.SignatureSize {
 		return fmt.Errorf("release %s: the signature is not valid; not installed", rel.Version)
 	}
-	msg := "magpie release " + rel.Version + "\n" + rel.Signed.Sums
-	if !ed25519.Verify(pub, []byte(msg), sig) {
+	msg := []byte("magpie release " + rel.Version + "\n" + rel.Signed.Sums)
+	if !slices.ContainsFunc(pubs, func(pub ed25519.PublicKey) bool { return ed25519.Verify(pub, msg, sig) }) {
 		return fmt.Errorf("release %s: the signature does not match; not installed", rel.Version)
 	}
 	sums := map[string]string{}

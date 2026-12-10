@@ -19,9 +19,9 @@ import (
 func signedRelease(t *testing.T, v string, files map[string]string) *Release {
 	t.Helper()
 	pub, priv, _ := ed25519.GenerateKey(nil)
-	old := signingKey
-	signingKey = base64.StdEncoding.EncodeToString(pub)
-	t.Cleanup(func() { signingKey = old })
+	old := signingKeys
+	signingKeys = []string{base64.StdEncoding.EncodeToString(pub)}
+	t.Cleanup(func() { signingKeys = old })
 	t.Setenv("MAGPIE_UPDATE_FEED", "")
 	var sums strings.Builder
 	rel := &Release{Version: v, Assets: map[string]Asset{}}
@@ -99,44 +99,47 @@ func TestTamperedReleaseRefused(t *testing.T) {
 func TestSignedByOtherKeyRefused(t *testing.T) {
 	rel := signedRelease(t, "0.1.4000", map[string]string{"a": "1"})
 	pub, _, _ := ed25519.GenerateKey(nil)
-	signingKey = base64.StdEncoding.EncodeToString(pub)
+	signingKeys = []string{base64.StdEncoding.EncodeToString(pub)}
 	if rel.verify() == nil {
 		t.Fatal("accepted")
 	}
 }
 
-// Before the first signed release, no signature is asked for; a bad one
-// there is still refused.
-func TestUnsignedEraNeedsNoSignature(t *testing.T) {
-	t.Setenv("MAGPIE_UPDATE_FEED", "")
-	old := &Release{Version: "0.1.3000", Assets: map[string]Asset{"a": {SHA256: "ab"}}}
-	if err := old.verify(); err != nil {
+// A release signed by the offline key, the second one, is trusted as one
+// signed by CI's: that is how a new CI key ships.
+func TestSignedBySecondKeyAccepted(t *testing.T) {
+	rel := signedRelease(t, "0.1.4000", map[string]string{"a": "1"})
+	other, _, _ := ed25519.GenerateKey(nil)
+	signingKeys = []string{base64.StdEncoding.EncodeToString(other), signingKeys[0]}
+	if err := rel.verify(); err != nil {
 		t.Fatal(err)
-	}
-	if old.Assets["a"].SHA256 != "ab" {
-		t.Fatal("hash changed")
-	}
-	first := &Release{Version: firstSigned}
-	if first.verify() == nil {
-		t.Fatal("the first signed release passed unsigned")
-	}
-	if (&Release{Version: "0.2.0"}).verify() == nil {
-		t.Fatal("a later release passed unsigned")
 	}
 }
 
-// The embedded key is the one release CI signs with: a sample signed by
-// the private key (UPDATE_SIGNING_KEY) with openssl, as the workflow does.
-func TestEmbeddedKeyVerifiesCIsSignature(t *testing.T) {
-	pub, _ := base64.StdEncoding.DecodeString(signingKey)
+// No release, however old its version, passes unsigned.
+func TestUnsignedReleaseRefused(t *testing.T) {
+	t.Setenv("MAGPIE_UPDATE_FEED", "")
+	for _, v := range []string{"0.1.3000", "0.1.6059-ko.1", "0.2.0"} {
+		if (&Release{Version: v, Assets: map[string]Asset{"a": {SHA256: "ab"}}}).verify() == nil {
+			t.Fatalf("%s passed unsigned", v)
+		}
+	}
+}
+
+// The embedded keys are CI's (UPDATE_SIGNING_KEY) and the offline one: a
+// sample signed by each private key with openssl, as the workflow does.
+func TestEmbeddedKeysVerifySignatures(t *testing.T) {
 	msg, err := os.ReadFile("testdata/signed-sample.msg")
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := os.ReadFile("testdata/signed-sample.sig")
-	sig, _ := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b)))
-	if !ed25519.Verify(pub, msg, sig) {
-		t.Fatal("the embedded key does not verify CI's signature")
+	for i, file := range []string{"testdata/signed-sample.sig", "testdata/signed-sample-backup.sig"} {
+		pub, _ := base64.StdEncoding.DecodeString(signingKeys[i])
+		b, _ := os.ReadFile(file)
+		sig, _ := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b)))
+		if !ed25519.Verify(pub, msg, sig) {
+			t.Fatalf("embedded key %d does not verify %s", i, file)
+		}
 	}
 }
 

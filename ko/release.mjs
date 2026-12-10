@@ -57,6 +57,6 @@ const commit = git(["commit-tree", tree, "-p", "HEAD", "-m", `chore: ${tag} ë¦´ë
 git(["tag", tag, commit]);
 console.log(`${tag} -> ${commit.slice(0, 12)} (${files.map((f) => `${f.rel} ${f.keys}`).join(", ")})`);
 if (push) {
-  git(["push", "origin", `refs/tags/${tag}`], { stdio: "inherit" });
+  if (spawnSync("git", ["push", "origin", `refs/tags/${tag}`], { cwd: root, stdio: "inherit" }).status !== 0) fail(`pushing ${tag} failed: it is tagged here only`);
   console.log(`pushed ${tag}: kargnas/magpie-releases builds it on its next check`);
 }

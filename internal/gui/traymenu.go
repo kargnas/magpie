@@ -185,9 +185,45 @@ var trayDe = map[string]string{
 	"magpie reads its usage only when you refresh it":                         "magpie liest dieses Kontingent nur, wenn du es aktualisierst",
 }
 
+var trayKo = map[string]string{
+	"Restart magpie":                       "magpie 다시 시작",
+	"Open magpie":                          "magpie 열기",
+	"Version %s":                           "버전 %s",
+	"Restart to Update":                    "업데이트를 위해 다시 시작",
+	"Restart to Update to %s":              "%s 버전으로 업데이트하려면 다시 시작",
+	"Quit magpie":                          "magpie 종료",
+	"Restart Now to Update":                "지금 다시 시작하여 업데이트",
+	"Restart Now to Update (%d in flight)": "지금 다시 시작하여 업데이트(처리 중 %d건)",
+	"Pause Gateway":                        "게이트웨이 일시 중지",
+	"Resume Gateway":                       "게이트웨이 재개",
+	"Learn More":                           "자세히 알아보기",
+	"%s used":                              "%s 사용",
+	"%s left":                              "%s 남음",
+	"pace %s":                              "사용 속도 %s",
+	"resets in %s":                         "%s 후 갱신",
+	"%dd %dh":                              "%d일 %d시간",
+	"%dh %dm":                              "%d시간 %d분",
+	"%dm":                                  "%d분",
+	"as of %s, couldn't be read just now":  "%s 기준 · 최신 사용 한도를 확인하지 못했습니다.",
+	"Jan 2 15:04":                          "1월 2일 15:04",
+	"Today in magpie":                      "magpie 오늘",
+	"Last 7 days in magpie":                "magpie 최근 7일",
+	"%d requests":                          "요청 %d건",
+	"%d request":                           "요청 %d건",
+	", %d with no known price":             ", 요금 미확인 %d건",
+	"%s in":                                "입력 %s",
+	"%s out":                               "출력 %s",
+	"%s cached":                            "캐시 %s",
+	"%s tokens (%s)":                       "%s 토큰 (%s)",
+	"Today: no requests yet":               "오늘 요청 내역 없음",
+	"Today: %s":                            "오늘: %s",
+	"Claude's way out to the internet is in %s, outside Anthropic's supported regions": "Claude의 인터넷 연결 지역(%s)은 Anthropic 지원 지역에 포함되지 않습니다.",
+	"Claude's way out to the internet is %s, outside the ways out you allowed":         "Claude의 인터넷 연결 경로(%s)는 허용 목록에 없습니다.",
+}
+
 // trayWords are the tray menu's and the tray icon's tooltip's
 // translations by language.
-var trayWords = map[string]map[string]string{"zh": trayZh, "zh-TW": trayZhTW, "ja": trayJa, "de": trayDe}
+var trayWords = map[string]map[string]string{"zh": trayZh, "zh-TW": trayZhTW, "ja": trayJa, "de": trayDe, "ko": trayKo}
 
 // onLang relabels the tray menu when the Settings page changes the
 // language; set by the process that has the tray.
@@ -201,11 +237,11 @@ func trayLang(pref string, system func() string) string { return uilang.Pick(pre
 func systemLang() string { return uilang.System() }
 
 // notesLang is the language release notes are asked in for lang: there are
-// no German ones, so German asks for the English, and Traditional Chinese
-// asks for the Chinese ones.
+// no German or Korean ones, so German and Korean ask for the English, and
+// Traditional Chinese asks for the Chinese ones.
 func notesLang(lang string) string {
 	switch lang {
-	case "de":
+	case "de", "ko":
 		return "en"
 	case "zh-TW":
 		return "zh"

@@ -44,6 +44,7 @@ var translateLangs = map[string]string{
 	"zh-TW": "Traditional Chinese as written in Taiwan (zh-TW)",
 	"ja":    "Japanese",
 	"de":    "German",
+	"ko":    "Korean",
 }
 
 const (

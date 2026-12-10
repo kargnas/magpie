@@ -37,4 +37,8 @@ var elevatedWords = map[string][2]string{
 		"magpie läuft bereits als Administrator, deshalb lässt Windows es von hier aus nicht öffnen.\r\n\r\n" +
 			"Klicke im Infobereich der Taskleiste mit der rechten Maustaste auf das magpie-Symbol, wähle „%s“ und öffne magpie dann erneut. " +
 			"magpie muss nicht als Administrator laufen."},
+	"ko": {"magpie가 관리자 권한으로 실행 중입니다",
+		"magpie가 이미 관리자 권한으로 실행 중이어서 Windows에서 여기서 열 수 없습니다.\r\n\r\n" +
+			"작업 표시줄 알림 영역의 magpie 아이콘을 마우스 오른쪽 버튼으로 클릭하고 \"%s\"을(를) 선택한 뒤 magpie를 다시 여세요. " +
+			"magpie는 관리자 권한으로 실행할 필요가 없습니다."},
 }

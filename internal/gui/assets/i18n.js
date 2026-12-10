@@ -25400,7 +25400,7 @@ function setLocale(pref) {
 // Taiwan, Hong Kong, Macau and any zh-Hant tag, Simplified for other Chinese.
 function sysLocale(sys) {
   if (/^zh-(tw|hk|mo|hant)\b/.test(sys)) return "zh-TW";
-  return sys.startsWith("zh") ? "zh" : sys.startsWith("ja") ? "ja" : sys.startsWith("de") ? "de" : "en";
+  return sys.startsWith("zh") ? "zh" : sys.startsWith("ja") ? "ja" : sys.startsWith("de") ? "de" : sys.startsWith("ko") ? "ko" : "en";
 }
 
 // intlLang is the tag every date, time and number the GUI shows is
@@ -25410,7 +25410,7 @@ function sysLocale(sys) {
 // "en" on a system in another language, so a Chinese Mac set to English
 // reads "Oct 11", not "10月11日" (#1843). Never format with no locale, [] or
 // undefined: those follow the system, not the language picked here.
-const LANG_TAGS = { zh: "zh-CN", "zh-TW": "zh-TW", ja: "ja-JP", de: "de-DE" };
+const LANG_TAGS = { zh: "zh-CN", "zh-TW": "zh-TW", ja: "ja-JP", de: "de-DE", ko: "ko-KR" };
 function intlLang() {
   const sys = window.bootPrefs?.locale || navigator.language || "", hc = window.bootPrefs?.hourCycle;
   const base = LANG_TAGS[locale] || (/^en(-|$)/i.test(sys) ? sys : "en");

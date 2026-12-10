@@ -45,6 +45,11 @@ var barkWords = map[string]map[string]string{
 		"none": "Heute noch keine Anfragen", "near": "Nahe am Limit:", "clear": "Kein Kontingent ist nahe am Limit.",
 		"more": "…und %d weitere", "test": "%s ist eingerichtet: Hinweise und die tägliche Übersicht kommen hierher.",
 	},
+	"ko": {
+		"title": "magpie · 오늘", "spent": "오늘 약 %s 사용 · 요청 %d건", "calls": "오늘 요청 %d건",
+		"none": "오늘 요청 내역 없음", "near": "소진에 가까운 사용 한도:", "clear": "소진에 가까운 사용 한도가 없습니다.",
+		"more": "…외 %d개", "test": "%s 연결이 완료되었습니다. 알림과 일일 요약을 여기서 받습니다.",
+	},
 }
 
 func barkWord(lang, key string, args ...any) string {

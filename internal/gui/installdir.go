@@ -69,6 +69,14 @@ var installText = map[string]installWords{
 		failed:    "magpie kann nicht in %s installiert werden: %v",
 		keep:      "Nach der Installation können Sie %s löschen.",
 	},
+	"ko": {
+		title: "magpie", ask: "이 폴더에 magpie를 설치하시겠습니까?", install: "설치", change: "변경…",
+		pick:      "magpie 설치 위치 선택",
+		admin:     "이 폴더(%s)에 쓰려면 관리자 권한이 필요합니다. magpie는 현재 사용자 계정에 설치되고 자동으로 업데이트되므로 사용자 폴더를 선택하세요.",
+		downloads: "이 폴더(%s)는 다운로드 위치입니다. 다른 폴더를 선택하세요.",
+		failed:    "이 폴더(%s)에 magpie를 설치할 수 없습니다. 오류: %v",
+		keep:      "설치가 끝나면 다운로드한 파일(%s)을 삭제해도 됩니다.",
+	},
 }
 
 // installWordsFor is the dialog's words in lang (trayLang's), English

@@ -10,10 +10,10 @@ const dictDir = path.join(root, "ko/dict");
 // a plugin's magpie.strings({...}) call at "\n});". internal/gui/traywords.go
 // and the tests in internal/gui/tests read them the same way.
 function dictionaries() {
-  const list = [{ id: "core", file: path.join(assets, "i18n.js"), end: "\n};", data: path.join(dictDir, "i18n.json") }];
+  const list = [{ id: "core", file: path.join(assets, "i18n.js"), end: "\n};", dictFile: path.join(dictDir, "i18n.json") }];
   for (const id of fs.readdirSync(path.join(assets, "plugins")).sort()) {
     const file = path.join(assets, "plugins", id, "i18n.js");
-    if (fs.existsSync(file)) list.push({ id, file, end: "\n});", data: path.join(dictDir, "plugins", `${id}.json`) });
+    if (fs.existsSync(file)) list.push({ id, file, end: "\n});", dictFile: path.join(dictDir, "plugins", `${id}.json`) });
   }
   return list.map((d) => ({ ...d, rel: path.relative(root, d.file), src: fs.readFileSync(d.file, "utf8") }));
 }
@@ -26,9 +26,9 @@ function languages(d) {
 }
 
 export const writeData = (d, words) => {
-  fs.mkdirSync(path.dirname(d.data), { recursive: true });
+  fs.mkdirSync(path.dirname(d.dictFile), { recursive: true });
   const sorted = Object.fromEntries(Object.keys(words).sort().map((k) => [k, words[k]]));
-  fs.writeFileSync(d.data, JSON.stringify(sorted, null, 2) + "\n");
+  fs.writeFileSync(d.dictFile, JSON.stringify(sorted, null, 2) + "\n");
 };
 
 // The {placeholders} and tags a translation must keep, as gui-de.test.cjs
@@ -42,7 +42,7 @@ export function survey() {
     const langs = languages(d);
     if (langs.ko) throw new Error(`${d.rel} already has a ko block: run this on a tree without one`);
     const keys = Object.keys(langs.zh);
-    const data = fs.existsSync(d.data) ? JSON.parse(fs.readFileSync(d.data, "utf8")) : {};
+    const data = fs.existsSync(d.dictFile) ? JSON.parse(fs.readFileSync(d.dictFile, "utf8")) : {};
     return {
       ...d, langs, keys, data,
       missing: keys.filter((k) => typeof data[k] !== "string"),

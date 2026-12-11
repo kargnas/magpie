@@ -10,7 +10,7 @@ import { root, survey } from "./lib.mjs";
 //   0   main holds the pick and every string is translated: run
 //       node ko/release.mjs <version> unless that version has a release
 //   10  main holds the pick; strings are missing, written to --missing
-//       (ko-missing.json): translate them (ko/TRANSLATE.md), merge, PR
+//       (ko-missing.json): translate them (ko/TRANSLATE.md), merge, commit to main
 //   20  the merge conflicts or main doesn't build with it: nothing pushed,
 //       main is as it was; the conflicting files are printed
 // It needs a clean main checked out, origin (kargnas/magpie) and upstream

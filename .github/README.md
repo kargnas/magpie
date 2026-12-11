@@ -26,7 +26,7 @@
 
 ## 원본 따라가기 (스케줄러)
 
-`upstream` 원격(yetone/magpie)과 `origin` 원격(kargnas/magpie)이 있는 클론의 `main`에서 실행합니다.
+`upstream` 원격(yetone/magpie)과 `origin` 원격(kargnas/magpie)이 있는 클론의 `main`에서 실행합니다. 관리자 Mac의 T3 Code 예약 작업("magpie 한국어판 동기화")이 이 절차 전체를 주기적으로 돌립니다.
 
 ```bash
 node ko/sync.mjs            # 원본 daily 선택을 main에 합치고 빌드를 확인한 뒤 push
@@ -35,7 +35,7 @@ node ko/sync.mjs            # 원본 daily 선택을 main에 합치고 빌드를
 | 종료 코드 | 뜻 | 다음 단계 |
 |---|---|---|
 | 0 | 합치기 끝, 번역 완료 | 출력된 `node ko/release.mjs <버전>`을 실행합니다. 이미 릴리스된 버전이면 할 일이 없습니다. |
-| 10 | 합치기 끝, 번역 필요 | `ko-missing.json`을 번역해 `node ko/i18n.mjs merge <파일>`로 넣고 PR을 엽니다. 머지된 뒤 다시 실행합니다. |
+| 10 | 합치기 끝, 번역 필요 | `ko-missing.json`을 번역해 `node ko/i18n.mjs merge <파일>`로 넣고 main에 커밋·push한 뒤 다시 실행합니다. |
 | 20 | 충돌 또는 빌드 실패 | 아무것도 push하지 않았습니다. 출력된 파일을 직접 해결합니다. |
 
 `node ko/release.mjs <버전>`은 사전을 넣은 커밋에 `v<버전>-ko.<k>` 태그를 달아 push합니다. kargnas/magpie-releases가 새 태그를 찾아 빌드·서명·공개합니다. 한국어만 고친 재릴리스도 같은 명령이며, `k`가 하나 올라갑니다.

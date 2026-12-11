@@ -1198,7 +1198,7 @@
   "Default ({score})": "기본값 ({score})",
   "Default is {agent} as installed: magpie's endpoint and models come out, and {agent} starts on its own default model. What it had before magpie isn't put back; Disconnect and restore does that.": "기본값은 {agent}의 설치 기본 상태입니다. magpie의 엔드포인트와 모델 설정이 제거되고, {agent}의 기본 모델로 시작합니다. magpie 연결 전 설정을 되돌리려면 ‘연결 해제 및 복원’을 선택하세요.",
   "Default order": "기본 순서",
-  "Default window": "기본 집계 기간",
+  "Default window": "기본 컨텍스트 창",
   "Delegation": "위임",
   "Delete": "삭제",
   "Delete forever": "영구 삭제",

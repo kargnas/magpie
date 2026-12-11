@@ -45,4 +45,15 @@ magpie.strings({
     "From your Langfuse project's Settings › API Keys. Traces go to {url}": "Aus Settings › API Keys Ihres Langfuse-Projekts. Traces gehen an {url}",
     "Enter your Langfuse address, such as https://langfuse.example.com": "Geben Sie Ihre Langfuse-Adresse ein, z. B. https://langfuse.example.com",
   },
+  ko: {
+    "Langfuse needs only its host and your project's keys; any other OTLP/HTTP collector takes its address and headers": "Langfuse에는 호스트와 프로젝트 키만 필요합니다. 다른 OTLP/HTTP 수집기에는 주소와 헤더를 입력하세요",
+    "Langfuse host": "Langfuse 호스트",
+    "Langfuse Cloud's region, or the address of your own Langfuse": "Langfuse Cloud의 리전을 선택하거나 직접 운영하는 Langfuse의 주소를 입력하세요",
+    "Cloud EU": "Cloud 유럽",
+    "Cloud US": "Cloud 미국",
+    "Self-hosted": "자체 호스팅",
+    "Public key": "공개 키",
+    "From your Langfuse project's Settings › API Keys. Traces go to {url}": "Langfuse 프로젝트의 Settings › API Keys에서 확인하세요. 트레이스는 {url} 주소로 전송됩니다",
+    "Enter your Langfuse address, such as https://langfuse.example.com": "https://langfuse.example.com과 같은 Langfuse 주소를 입력하세요",
+  },
 });

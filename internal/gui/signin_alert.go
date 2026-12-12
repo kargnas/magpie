@@ -73,9 +73,9 @@ func signInText(lang string, a provider.SignInAlert, now time.Time) (title, body
 		return title, "Abgemeldet – zum erneuten Anmelden klicken"
 	case "ko":
 		if n > 0 {
-			return title, fmt.Sprintf("%d일 후 로그인 상태가 만료됩니다. 눌러서 다시 로그인하세요.", n)
+			return title, fmt.Sprintf("%d일 후 로그인이 만료됩니다. 클릭해서 다시 로그인하세요", n)
 		}
-		return title, "로그인 상태가 만료되었습니다. 눌러서 다시 로그인하세요."
+		return title, "로그아웃되었습니다. 클릭해서 다시 로그인하세요"
 	}
 	if n == 1 {
 		return title, "Sign-in ends in 1 day — click to sign in again"

@@ -56,4 +56,4 @@ node ko/i18n.mjs status
 
 ## 라이선스
 
-원본과 같은 MIT입니다. 한국어 번역의 상당 부분은 [devonlyian/magpie](https://github.com/devonlyian/magpie)의 번역(MIT)을 바탕으로 했습니다.
+원본과 같은 MIT입니다.

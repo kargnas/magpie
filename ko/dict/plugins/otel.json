@@ -1,0 +1,11 @@
+{
+  "Cloud EU": "Cloud EU",
+  "Cloud US": "Cloud US",
+  "Enter your Langfuse address, such as https://langfuse.example.com": "Langfuse 주소를 입력하세요. 예: https://langfuse.example.com",
+  "From your Langfuse project's Settings › API Keys. Traces go to {url}": "Langfuse 프로젝트의 Settings › API Keys에서 확인할 수 있습니다. 트레이스는 {url}에 전송됩니다",
+  "Langfuse Cloud's region, or the address of your own Langfuse": "Langfuse Cloud 리전 또는 직접 운영하는 Langfuse 주소",
+  "Langfuse host": "Langfuse 호스트",
+  "Langfuse needs only its host and your project's keys; any other OTLP/HTTP collector takes its address and headers": "Langfuse는 호스트와 프로젝트 키만 있으면 됩니다. 다른 OTLP/HTTP 컬렉터는 주소와 헤더를 입력합니다",
+  "Public key": "공개 키",
+  "Self-hosted": "자체 호스팅"
+}

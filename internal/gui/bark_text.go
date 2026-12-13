@@ -46,9 +46,9 @@ var barkWords = map[string]map[string]string{
 		"more": "…und %d weitere", "test": "%s ist eingerichtet: Hinweise und die tägliche Übersicht kommen hierher.",
 	},
 	"ko": {
-		"title": "magpie · 오늘", "spent": "오늘 약 %s 지출 · 요청 %d건", "calls": "오늘 요청 %d건",
-		"none": "오늘은 아직 요청이 없습니다", "near": "한도 임박:", "clear": "한도에 가까운 항목이 없습니다.",
-		"more": "…외 %d개", "test": "%s 설정을 마쳤습니다. 알림과 일일 요약이 여기로 전송됩니다.",
+		"title": "magpie · 오늘", "spent": "오늘 비용 약 %s · request %d개", "calls": "오늘 request %d개",
+		"none": "오늘은 아직 request가 없어요", "near": "제한에 가까운 사용량:", "clear": "거의 다 쓴 사용 한도가 없어요.",
+		"more": "…외 %d개", "test": "%s 설정 완료: 알림과 일일 요약이 여기로 와요.",
 	},
 }
 

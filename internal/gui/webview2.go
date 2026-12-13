@@ -65,15 +65,12 @@ var webView2Words = map[string][2]string{
 		"Die Fenster von magpie brauchen die Microsoft Edge WebView2 Runtime, die auf diesem Computer nicht installiert ist.\r\n\r\n" +
 			"Installieren Sie sie von:\r\n%s\r\n\r\noder im Terminal:\r\nwinget install Microsoft.EdgeWebView2Runtime\r\n\r\n" +
 			"Bis dahin öffnet \"magpie web\" magpie im Browser und \"magpie tui\" im Terminal.\r\n\r\n" +
-			"Die Download-Seite jetzt öffnen?",
-	},
-	"ko": {
-		"magpie 실행에 WebView2 필요",
-		"magpie 창을 표시하려면 Microsoft Edge WebView2 런타임이 필요하지만, 이 컴퓨터에는 설치되어 있지 않습니다.\r\n\r\n" +
-			"다음 주소에서 설치하세요:\r\n%s\r\n\r\n또는 터미널에서 다음 명령을 실행하세요:\r\nwinget install Microsoft.EdgeWebView2Runtime\r\n\r\n" +
-			"설치하기 전까지는 \"magpie web\" 명령으로 브라우저에서, \"magpie tui\" 명령으로 터미널에서 magpie를 열 수 있습니다.\r\n\r\n" +
-			"지금 다운로드 페이지를 열까요?",
-	},
+			"Die Download-Seite jetzt öffnen?"},
+	"ko": {"magpie에 WebView2가 필요해요",
+		"magpie 창을 띄우려면 Microsoft Edge WebView2 Runtime이 필요한데, 이 컴퓨터에 설치되어 있지 않아요.\r\n\r\n" +
+			"아래에서 설치해 주세요:\r\n%s\r\n\r\n또는 터미널에서:\r\nwinget install Microsoft.EdgeWebView2Runtime\r\n\r\n" +
+			"설치하기 전까지는 \"magpie web\" 명령으로 브라우저에서, \"magpie tui\" 명령으로 터미널에서 magpie를 쓸 수 있어요.\r\n\r\n" +
+			"지금 다운로드 페이지를 열까요?"},
 }
 
 // webViewOcclusion is Chromium's tracking of whether a window is covered,
@@ -255,8 +252,8 @@ func webView2FailedNotice(lang, reason, version string) (title, body string) {
 			fmt.Sprintf("WebView2 在 %d 次启动里都没有就绪（运行时 %s）。\r\n\r\n%s\r\n\r\n请结束残留的 msedgewebview2.exe 后重新打开 magpie；也可以用 \"magpie web\" 在浏览器里打开。详情见 magpie 的日志。", webView2Tries, version, reason)
 	}
 	if lang == "ko" {
-		return "magpie 창 열기 실패",
-			fmt.Sprintf("%d번 시도했지만 WebView2가 준비되지 않았습니다(런타임 %s).\r\n\r\n%s\r\n\r\n남아 있는 msedgewebview2.exe 프로세스를 종료하고 magpie를 다시 열거나, \"magpie web\" 명령으로 브라우저에서 여세요. 자세한 내용은 magpie 로그를 확인하세요.", webView2Tries, version, reason)
+		return "magpie 창을 열지 못했어요",
+			fmt.Sprintf("%d번 시도했지만 WebView2가 준비되지 않았어요(런타임 %s).\r\n\r\n%s\r\n\r\n남아 있는 msedgewebview2.exe를 종료하고 magpie를 다시 열거나, \"magpie web\" 명령으로 브라우저에서 열어 주세요. 자세한 내용은 magpie 로그에 있어요.", webView2Tries, version, reason)
 	}
 	return "magpie's window didn't open",
 		fmt.Sprintf("WebView2 was not ready in %d starts (runtime %s).\r\n\r\n%s\r\n\r\nEnd any leftover msedgewebview2.exe and open magpie again, or use \"magpie web\" in your browser. The details are in magpie's log.", webView2Tries, version, reason)

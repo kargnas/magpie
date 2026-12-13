@@ -40,9 +40,14 @@ const remotePage = web && !/^(localhost|127(\.\d+){3}|\[::1\]|::1)$/i.test(locat
 // layout.js applies the mode and platform before the header can paint.
 // Gateway mode (gatewaymode.go): magpie web serving only other computers'
 // agents leaves out this one's agents' pages (Agents, the Library but MCP)
-// and settings, until Settings › General turns it off.
+// and settings, until Settings › General turns it off. gatewayWhy is why it
+// is on: "no-agents" (none found here) keeps Agents, which says how to
+// install one (WaiooT on X: a cloud server whose agents magpie is to take
+// over had no Agents page to start from).
 let gatewayMode = web && !!window.bootPrefs?.gateway;
+let gatewayWhy = gatewayMode ? window.bootPrefs?.gatewayWhy || "" : "";
 const GATEWAY_HIDES = ["agents"];
+const gatewayHides = (v) => gatewayMode && gatewayWhy !== "no-agents" && GATEWAY_HIDES.includes(v);
 // Plugins › Built-in (builtins.go, Lxxyx): the window's parts switched off,
 // by id. data-feature="<id>" leaves by a style while off; its tab leaves the
 // nav (navHides), a link opens Agents (show), Settings skips its rows.
@@ -1728,7 +1733,7 @@ function switchable(a) {
   const id = switchesVia(a), p = (mode === "panel" ? panelAccts : providers || providersEarly?.got)?.providers?.find((x) => x.id === id && x.account?.agent === id);
   // agy's with Only switch off too, so the switch is found where agy is:
   // a pick there turns it on first (switchEntry)
-  return p && loginsInOrder(p.account, p)[0]?.user ? p : null;
+  return p && !p.isolated && loginsInOrder(p.account, p)[0]?.user ? p : null;
 }
 
 function switchEntry(a) {
@@ -3389,7 +3394,6 @@ function closeAgentModels() {
   popGhost(m.box);
   m.box.remove();
   document.removeEventListener("mousedown", m.outside, true);
-  document.removeEventListener("keydown", m.keys, true);
   document.removeEventListener("scroll", m.scrolled, true);
   removeEventListener("resize", m.resized);
   if (!m.changed) return;
@@ -3945,19 +3949,11 @@ async function openAgentModels(a, anchor, ev) {
   stand();
   anchor.classList.add("open");
   me.outside = (e) => { if (!box.contains(e.target) && !me.anchor.contains(e.target)) closeAgentModels(); };
-  me.keys = (e) => {
-    if (e.key !== "Escape") return;
-    e.preventDefault();
-    e.stopPropagation();
-    closeAgentModels();
-    me.anchor.focus(NO_SCROLL);
-  };
   // on a touch screen a resize, or the window scrolled, is a keyboard
   // coming or going (holdMenu): the list stays, placed again
   me.scrolled = (e) => keyboardMoved(e) ? me.anchor.isConnected && stand() : scrollCloses(box, e) && closeAgentModels();
   me.resized = () => touchScreen() && me.anchor.isConnected ? (place(), stand()) : closeAgentModels();
   document.addEventListener("mousedown", me.outside, true);
-  document.addEventListener("keydown", me.keys, true);
   document.addEventListener("scroll", me.scrolled, true);
   addEventListener("resize", me.resized);
   if (typeFirst()) q.focus(NO_SCROLL);
@@ -4049,8 +4045,7 @@ function openRowMenu(anchor, acts, at) {
   const scroll = (e) => { if (scrollCloses(box, e)) closeAgentMenu(); };
   const keys = (e) => {
     const k = items.indexOf(document.activeElement);
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeAgentMenu(); anchor.focus(NO_SCROLL); }
-    else if (e.key === "Tab") closeAgentMenu();
+    if (e.key === "Tab") closeAgentMenu();
     else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
       stepFocus(e, items, k);
     }
@@ -4501,7 +4496,7 @@ async function load(again) {
     load.done = true;
     // gateway mode as this read finds it: an agent installed, or the last
     // one gone, while the page is open
-    if (web && typeof state.gatewayMode === "boolean" && state.gatewayMode !== gatewayMode) setGatewayMode(state.gatewayMode);
+    if (web && typeof state.gatewayMode === "boolean" && (state.gatewayMode !== gatewayMode || state.gatewayMode && (state.gatewayWhy || "") !== gatewayWhy)) setGatewayMode(state.gatewayMode, state.gatewayWhy);
     // the sidebar's gateway follows a port moved outside the page (#8856)
     self.sideGwMoved?.(state.gateway);
     // the library may have drawn itself before the saved language was known
@@ -5333,9 +5328,6 @@ function renderEffortPicker() {
       effortSaid(opened.agent, opened.field, option);
     }).catch(statusErr);
   };
-  range.onkeydown = (ev) => {
-    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); closePicker(); }
-  };
   update();
 }
 
@@ -6059,7 +6051,6 @@ $("#q").addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) { e.preventDefault(); move(1); }
   else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) { e.preventDefault(); move(-1); }
   else if (e.key === "Enter") { e.preventDefault(); if (pick?.items[pick.cursor]?.fold) toggleFold(); else commit(pick?.items[pick.cursor]?.value); }
-  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePicker(); }
 });
 document.addEventListener("mousedown", (e) => {
     if (pick && !$("#pop").contains(e.target) && !pick.anchor.contains(e.target)) closePicker();
@@ -6429,7 +6420,8 @@ function renderProviders(quiet) {
     const who = el("div", "who");
     const name = el("div", "name", p.name);
     if (p.sponsored) name.append(el("span", "badge", t("sponsored")));
-    if (p.off) name.append(el("span", "badge off", t("Switched off")));
+    // off for a while: when it is on again by itself (offfor.js)
+    if (p.off) name.append(el("span", "badge off", p.offUntil ? t("Back at {time}", { time: restBack(p.offUntil) }) : t("Switched off")));
     if (p.self) name.append(Object.assign(el("span", "badge" + (p.keepSelf ? "" : " off"), t("This magpie")), { title: selfNote(p) }));
     if (p.move && p.move.state !== "plugin") name.append(deprecatedBadge());
     // its vendor may suspend the account (riskmark.js, MichaelRyanWX on X)
@@ -6684,16 +6676,24 @@ function providerSwitch(p) {
   const on = !p.off;
   const s = libSwitch("pswitch", on, t("Use {name}", { name: p.name }));
   s.title = on ? t("On · switch it off and agents no longer get its models; its keys and settings are kept") : t("Off · switch it on and agents get its models again");
-  s.onclick = (e) => { e.stopPropagation(); switchProvider(p, !on, s); };
+  // off asks for how long first (offfor.js; KaCli Core H on Discord)
+  s.onclick = (e) => { e.stopPropagation(); on ? providerOffFor(e, s, p) : switchProvider(p, true, s); };
   return s;
 }
 
+// providerOffFor opens the how-long menu on at (offfor.js), which
+// switches p off for what is picked
+function providerOffFor(e, at, p) {
+  e.stopPropagation();
+  import("./offfor.js").then(() => providerOffForMenu(e, at, p), () => {});
+}
+
 // switchProvider saves it on or off at once, leaving an editor open as it
-// was; the agents' own model lists follow.
-async function switchProvider(p, on, s) {
+// was; the agents' own model lists follow. hours: off for that long.
+async function switchProvider(p, on, s, hours) {
   s?.classList.toggle("on", on);
   try {
-    providers = await api("provider/" + (on ? "on" : "off"), { id: p.id });
+    providers = await api("provider/" + (on ? "on" : "off"), hours > 0 && !on ? { id: p.id, hours } : { id: p.id });
     renderProviders();
     state = await api("state");
     renderAgents();
@@ -6907,11 +6907,18 @@ function accountPlan(a) {
 // shows the text to copy by hand.
 async function copy(text, what, btn, message) {
   const done = () => { status(message || t("{what} copied", { what }), "ok"); flashCopied(btn); };
-  const res = await fetch("api/copy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }).catch(() => null);
-  if (res && res.ok) return done();
-  try { await navigator.clipboard.writeText(text); return done(); } catch {}
-  if (copyByCommand(text)) return done();
+  if (await copyQuietly(text) || copyByCommand(text)) return done();
   status(t("Couldn't copy. Select it here and copy it yourself: {text}", { text }), "err");
+}
+
+// copyQuietly: magpie's clipboard, else the page's API; true when one took
+// it. Neither needs a click: magpie's is the app's own, and the page's,
+// refused without one in WebKit, just says no.
+async function copyQuietly(text) {
+  const res = await fetch("api/copy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }).catch(() => null);
+  if (res && res.ok) return true;
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  return false;
 }
 
 // copyByCommand copies text with the page's copy command, through a
@@ -6939,14 +6946,16 @@ function copyByCommand(text) {
 // the button takes a green breath, then it reverts on its own. The footer
 // toast says what was copied; this says it landed. Clicking again restarts
 // the pop and re-arms the timer.
-function flashCopied(b) {
+// A held one keeps its tick (a device code copied on its own).
+function flashCopied(b, held) {
   if (!b) return;
-  b.classList.remove("done");
+  b.classList.remove("done", "held");
   void b.offsetWidth; // restart the animation when clicked again
   b.classList.add("done");
   b.title = t("Copied");
   b.replaceChildren(svg(CHECK, 12, 1.7));
   clearTimeout(b.copiedT);
+  if (held) return;
   b.copiedT = setTimeout(() => {
     b.classList.remove("done");
     b.title = t("Copy");
@@ -6962,8 +6971,9 @@ function copyBtn(text, what, message) {
   return b;
 }
 
-// a decision model on the list: one only System One asks, never an agent
-const decideEntry = (m) => !m.group && !!m.provider?.id && decidesModel(m.provider, m.id.slice(m.provider.id.length + 1));
+// a decision model on the list, or a group of them: one only System One
+// asks, never an agent
+const decideEntry = (m) => m.decides === true || !m.group && !!m.provider?.id && decidesModel(m.provider, m.id.slice(m.provider.id.length + 1));
 
 let segsMade = 0;
 const segsOO = (on, fn) => segs([["off", t("Off")], ["on", t("On")]], on ? "on" : "off", (v) => fn(v === "on"));
@@ -7188,7 +7198,7 @@ function modelInfo(m) {
   const lines = [];
   const levels = m.efforts || [];
   // a decision model answers a routing group's questions, it doesn't reason
-  if (decideEntry(m)) lines.push(t("Decision model: routing groups ask it, agents never see it"));
+  if (decideEntry(m)) lines.push(t(m.group ? "Decision group: System One and routing groups ask it, agents never see it" : "Decision model: routing groups ask it, agents never see it"));
   else if (levels.length) {
     box.append(el("span", "badge mi-effort", effortSpan(levels)));
     // a group's levels are not its own: they are the ones every model in it
@@ -7989,6 +7999,8 @@ function proxyPicker() {
 // gatewayKeysRow: the gateway keys that may use a saved provider, ticked
 // here as in each key's models (justforlxz on X), by providerkeys.js
 // the account or key each agent uses (nb5p on Discord), in agentaccounts.js
+// Keep accounts apart from Claude Code (#9811), in claudeapart.js
+const apartRow = (p, at = el("span")) => p?.account?.agent === "claude" && !p.switchOnly ? (import("./claudeapart.js").then(() => at.isConnected && at.replaceWith(...apartField(p)), () => {}), [at]) : [];
 const agentAccountsRow = (p, at = el("span")) => p?.id && p.agentChoices?.length > 1 ? (import("./agentaccounts.js").then(() => at.isConnected && at.replaceWith(...agentAccountsField(p)), () => {}), [at]) : [];
 function gatewayKeysRow(p) {
   const b = el("button", "rt-cond on gw-keys", "…"), row = p?.id ? field(t("Gateway keys"), b) : [];
@@ -8249,7 +8261,7 @@ function advancedSet(d, p) {
     !!d.proxyMode || Object.values(d.accountProxies || {}).some((x) => x?.mode) || Object.values({ ...d.keyPriceRates, ...(d.endpointPriceRates || p?.endpointPriceRates) }).some((v) => String(v).trim()) ||
     [d.concurrency, d.maxAccounts, d.queueLimit, d.queueWait, d.firstToken, d.maxRPM, d.maxSessions, d.priceRate, d.topUpRate ?? p?.topUpRate, d.contexts, d.outputs, d.compacts].some((v) => String(v ?? "").trim()) ||
     !!d.rateWindows?.length ||
-    !!(d.searches || d.authHeader || d.passUserAgent === false || d.unredacted || d.countFree || d.billing || d.pinUpstream || d.nativeCompaction || d.balanceToken || d.limitRestOff || d.noBalanceProbe || d.http1 || d.socket || d.imageFilesOff || d.flex || d.passErrors || p?.streamOff || d.clientCert || d.serverCA || d.serverPin || d.resolve) ||
+    !!(d.searches || d.authHeader || d.passUserAgent === false || d.unredacted || d.countFree || d.billing || d.pinUpstream || d.nativeCompaction || d.balanceToken || d.limitRestOff || d.noBalanceProbe || d.http1 || d.socket || d.imageFilesOff || d.nativeFetch || d.flex || d.passErrors || p?.streamOff || d.clientCert || d.serverCA || d.serverPin || d.resolve) ||
     !!d.fallback?.length || !!(p?.balanceToken?.set || p?.connectAgents || p?.maxImages || p?.budgets) ||
     !!(p?.accessKey && (p.accessKey.id || p.accessKey.secretSet));
 }
@@ -9396,6 +9408,7 @@ function frame(ed) {
 function closeModal() {
   const m = $("#modal"), d = m.firstElementChild;
   if (m.hidden) return Promise.resolve();
+  closeMenus();
   if (m.classList.contains("out")) return modalDone || Promise.resolve();
   m.classList.add("out");
   modalBackground(false);
@@ -9603,7 +9616,7 @@ function baseAPIOf(p) {
 
 // draftOf is a saved provider as its editor's form holds it.
 function draftOf(p) {
-  return { id: p.id, name: p.name, preset: p.preset, chat: p.chat, responses: p.responses, anthropic: p.anthropic, gemini: p.gemini || "", catalog: p.catalog, decide: p.decide || "", key: "", api: baseAPIOf(p), chosen: pickedOf(p), none: !!p.noModels, best: !!p.bestInFamily, free: !!p.freeOnly, extra: [], headers: headerRows(p.headers), extraBody: extraBodyText(p.extraBody), replyHeaders: (p.replyHeaders || []).join(", "), passHeaders: (p.passHeaders || []).join(", "), icon: p.icon || "", iconFrom: p.iconFrom || "", fallback: [...(p.fallback || [])], unlisted: !!p.unlisted, hiddenDrawers: [...(p.hiddenDrawers || [])], hiddenVideomakers: [...(p.hiddenVideomakers || [])], hiddenApiModels: [...(p.hiddenApiModels || [])], searches: !!p.searches, unredacted: !!p.unredacted, countFree: !!p.countFree, billing: p.billing || "", insecureTLS: !!p.insecureTLS, http1: !!p.http1, clientCert: p.clientCert || "", clientKey: p.clientKey || "", serverCA: p.serverCA || "", serverPin: p.serverPin || "", resolve: p.resolve, addresses: [...(p.addresses || [])], socket: p.socket || "", limitRestOff: !!p.limitRestOff, noBalanceProbe: !!p.noBalanceProbe, upstreamProviders: !!p.upstreamProviders, passErrors: !!p.passErrors, imageFilesOff: !!p.imageFilesOff, flex: !!p.flex, nativeCompaction: !!p.nativeCompaction, passUserAgent: p.passUserAgent !== false, pinUpstream: !!p.pinUpstream, authHeader: p.authHeader || "", balanceURL: p.balanceURL || "", balancePath: p.balancePath || "", balanceMethod: p.balanceMethod || "", modelsURL: p.modelsURL || "", listOff: !!p.listOff, contexts: contextsText(p.contexts), outputs: contextsText(p.outputs), compacts: contextsText(p.compacts), keysUrl: p.keysUrl || "", ...proxyDraft(p), ...concurrencyDraft(p), rateWindows: (p.rateWindows || []).map((w) => ({ ...w })) };
+  return { id: p.id, name: p.name, preset: p.preset, chat: p.chat, responses: p.responses, anthropic: p.anthropic, gemini: p.gemini || "", catalog: p.catalog, decide: p.decide || "", key: "", api: baseAPIOf(p), chosen: pickedOf(p), none: !!p.noModels, best: !!p.bestInFamily, free: !!p.freeOnly, extra: [], headers: headerRows(p.headers), extraBody: extraBodyText(p.extraBody), replyHeaders: (p.replyHeaders || []).join(", "), passHeaders: (p.passHeaders || []).join(", "), icon: p.icon || "", iconFrom: p.iconFrom || "", fallback: [...(p.fallback || [])], unlisted: !!p.unlisted, hiddenDrawers: [...(p.hiddenDrawers || [])], hiddenVideomakers: [...(p.hiddenVideomakers || [])], hiddenApiModels: [...(p.hiddenApiModels || [])], searches: !!p.searches, unredacted: !!p.unredacted, countFree: !!p.countFree, billing: p.billing || "", insecureTLS: !!p.insecureTLS, http1: !!p.http1, clientCert: p.clientCert || "", clientKey: p.clientKey || "", serverCA: p.serverCA || "", serverPin: p.serverPin || "", resolve: p.resolve, addresses: [...(p.addresses || [])], socket: p.socket || "", limitRestOff: !!p.limitRestOff, noBalanceProbe: !!p.noBalanceProbe, upstreamProviders: !!p.upstreamProviders, passErrors: !!p.passErrors, imageFilesOff: !!p.imageFilesOff, nativeFetch: !!p.nativeFetch, flex: !!p.flex, nativeCompaction: !!p.nativeCompaction, passUserAgent: p.passUserAgent !== false, pinUpstream: !!p.pinUpstream, authHeader: p.authHeader || "", balanceURL: p.balanceURL || "", balancePath: p.balancePath || "", balanceMethod: p.balanceMethod || "", modelsURL: p.modelsURL || "", listOff: !!p.listOff, contexts: contextsText(p.contexts), outputs: contextsText(p.outputs), compacts: contextsText(p.compacts), keysUrl: p.keysUrl || "", ...proxyDraft(p), ...concurrencyDraft(p), rateWindows: (p.rateWindows || []).map((w) => ({ ...w })) };
 }
 
 // duplicateProvider opens the Add form on a copy of p, its key p's unless another is pasted (#268).
@@ -9904,7 +9917,7 @@ function drawEditor(p, presetID) {
       // a subscription whose agent keeps a sign-in of its own says so,
       // moved onto its plugin too (#4393)
       const ownSays = sub.own && (a.logins || []).some((l) => l.own) ? " " + t("{agent} itself stays signed in as it is.", { agent: a.agentName && a.agentName !== a.agent ? a.agentName : p.name }) : "";
-      ed.append(...field(t(sub.plugin?.keys ? "Keys" : "Accounts"), renderAccounts(a, p), via + (p.switchOnly && (p.routing || sub.own || sub.plugin) ? t("magpie only switches {agent}'s own sign-in between these accounts; no requests go through magpie.", { agent: a.agentName || p.name }) : p.routing ? t("Tick every account to use; Routing says how requests spread over them.") + (sub.own ? " " + t("Only requests through magpie use them; {agent} itself stays signed in as it is.", { agent: a.agentName || p.name }) : "") : sub.single ? t("{agent} keeps one account; the gateway runs it for every request. Signing in to another replaces it.", { agent: a.agentName }) : sub.plugin ? t("The gateway tries the ticked accounts that list the model first, in order, and moves on to the next when one is out of quota or fails.") + ownSays : sub.own ? t("The gateway uses the first. Tick more and it moves on to the next when the one before it is out of quota.") + ownSays : a.agent === "claude" ? t("{agent} signs in to the first. Tick more and magpie moves on to the next when the one before it is out of quota.", { agent: a.agentName }) : t("{agent} signs in to the first. Tick more and magpie moves on to the next when the one before it is out of quota. Sessions already running keep theirs until restarted.", { agent: a.agentName })) + (a.agent === "claude" && p.signInMoves?.byMagpie ? " " + t("A session begun on another account may ask: Copy to … goes on in a copy; switch back to resume it.") : "") + (p.switchOnly ? "" : alone)));
+      ed.append(...field(t(sub.plugin?.keys ? "Keys" : "Accounts"), renderAccounts(a, p), via + (p.switchOnly && (p.routing || sub.own || sub.plugin) ? t("magpie only switches {agent}'s own sign-in between these accounts; no requests go through magpie.", { agent: a.agentName || p.name }) : p.routing ? t("Tick every account to use; Routing says how requests spread over them.") + (sub.own ? " " + t("Only requests through magpie use them; {agent} itself stays signed in as it is.", { agent: a.agentName || p.name }) : "") : sub.single ? t("{agent} keeps one account; the gateway runs it for every request. Signing in to another replaces it.", { agent: a.agentName }) : sub.plugin ? t("The gateway tries the ticked accounts that list the model first, in order, and moves on to the next when one is out of quota or fails.") + ownSays : sub.own || p.isolated ? t("The gateway uses the first. Tick more and it moves on to the next when the one before it is out of quota.") + ownSays : a.agent === "claude" ? t("{agent} signs in to the first. Tick more and magpie moves on to the next when the one before it is out of quota.", { agent: a.agentName }) : t("{agent} signs in to the first. Tick more and magpie moves on to the next when the one before it is out of quota. Sessions already running keep theirs until restarted.", { agent: a.agentName })) + (a.agent === "claude" && p.signInMoves?.byMagpie ? " " + t("A session begun on another account may ask: Copy to … goes on in a copy; switch back to resume it.") : "") + (p.switchOnly || p.isolated ? "" : alone)));
       ed.append(...pluginOptionsField(sub, true));
       if ((a.logins || []).filter((l) => l.active || l.on).length > 1) advIn.append(...routingAdvanced(p));
       if (p.move) ed.append(...renderMove(p));
@@ -9941,7 +9954,7 @@ function drawEditor(p, presetID) {
     const perAccount = subOf(a.agent) ? accountProxyPicker(a, p) : null;
     if (perAccount) proxies.append(perAccount);
     advIn.append(...field(t("Proxy"), proxies));
-    advIn.append(...concurrencyField(p), ...gatewayKeysRow(p), ...agentAccountsRow(p));
+    advIn.append(...concurrencyField(p), ...gatewayKeysRow(p), ...agentAccountsRow(p), ...apartRow(p));
     advIn.append(...priceRateField(), ...countFreeField(), ...billingField(), ...rateWindowsField());
     if (p.cline) advIn.append(...upstreamField());
     advIn.append(...unmaskRow(""));
@@ -10301,8 +10314,8 @@ function drawEditor(p, presetID) {
 
   // a vendor's own rows (vendorrows.js): DeepSeek's image files (#5407),
   // Volcengine Ark's Flex tier on its pay as you go (ark_flex.go)
-  if (p?.takesImageFiles || p?.takesFlex) {
-    const at = new Comment(p.takesFlex ? "Service tier" : "Images"), d = draft;
+  if (p?.takesImageFiles || p?.takesNativeFetch || p?.takesFlex) {
+    const at = new Comment("Vendor"), d = draft;
     advIn.append(at);
     import("./vendorrows.js").then(() => vendorRows(at, d, p), statusErr);
   }
@@ -10550,7 +10563,8 @@ function drawEditor(p, presetID) {
         for (const x of row) x.hidden = !src.gemini;
       }
       Object.assign(src, address && movedURLs(draft));
-      ebox.replaceChildren(renderEndpoints(p, src));
+      // its Test asks the form as it stands before a Save too (formtests.js)
+      ebox.replaceChildren(renderEndpoints(p || { id: "" }, src));
     };
     refreshEndpoints();
     ed.append(...row);
@@ -10689,8 +10703,9 @@ function drawEditor(p, presetID) {
     if (restOff) body.limitRestOff = !!draft.limitRestOff;
     body.noBalanceProbe = !!draft.noBalanceProbe;
     if ((p?.preset || pr?.id) === "remote-magpie") body.upstreamProviders = !!draft.upstreamProviders;
-    if (p?.takesImageFiles) body.imageFilesOff = !!draft.imageFilesOff;
-    if (p?.takesFlex) body.flex = !!draft.flex;
+    // a vendor's own rows send theirs (vendorrows.js, imported when the
+    // editor drew them); not loaded, the server keeps what was saved
+    window.vendorBody?.(body, draft, p);
     if (p ? p.takesPassErrors : custom) body.passErrors = !!draft.passErrors;
     if (!decideOnly(p || pr)) body.nativeCompaction = !!draft.nativeCompaction && carriesCompaction();
     if (uaPassable()) body.passUserAgent = draft.passUserAgent !== false;
@@ -11304,36 +11319,8 @@ function renderEndpoints(p, src) {
     eps.append(e);
   }
   if (p) {
-    const test = testButton(p, t("Test"), t("Send a tiny request through each endpoint"), async () => {
-      for (const s of Object.values(slots)) { s.className = "res wait"; s.textContent = "…"; if (s.nextElementSibling?.classList.contains("copy")) s.nextElementSibling.remove(); }
-      try {
-        const r = await provTest(p.id, asTyped());
-        for (const x of r.results) {
-          const s = slots[x.protocol];
-          if (!s) continue;
-          s.nextElementSibling?.classList.contains("copy") && s.nextElementSibling.remove();
-          if (x.unserved) {
-            // the vendor serves this key nothing on this API (sub2api's
-            // "This group does not allow /v1/messages dispatch"): no fault
-            // of the key, whose models go by its other APIs
-            s.className = "res";
-            s.replaceChildren(el("span", "", t("Not served for this key")));
-            s.title = x.error;
-            continue;
-          }
-          s.className = "res " + (x.ok ? "ok" : "bad");
-          s.replaceChildren();
-          s.append(svg(x.ok ? CHECK : "M4.5 4.5l7 7M11.5 4.5l-7 7", 10, 2));
-          const result = x.ok ? ledTook(x.ms) : testSaid(x);
-          s.append(el("span", "", x.account ? t("Tested {user}: {result}", { user: shownText(p, x.account), result }) : result));
-          s.title = x.ok ? t("model {model}", { model: x.model }) : x.status ? tHint(x.error) : testSaid(x);
-          // a failed test's words can be copied whole, to hand to an agent
-          // (imwritingbugs on X)
-          s.nextElementSibling?.classList.contains("copy") && s.nextElementSibling.remove();
-          if (!x.ok) s.after(copyBtn(x.status ? `${x.status} · ${x.error}` : x.error, t("Error")));
-        }
-      } catch (e) { for (const s of Object.values(slots)) { s.className = "res"; s.textContent = ""; } testErr(e); }
-    });
+    // its run in formtests.js, the Add form's too (p's id none)
+    const test = testButton(p, t("Test"), t("Send a tiny request through each endpoint"), () => import("./formtests.js").then(() => endpointTest(p, slots), statusErr));
     eps.append(test);
   }
   return eps;
@@ -11361,7 +11348,11 @@ function addFormModels(ex) {
   const row = el("div", "detect-row");
   const go = el("button", "text action fetch-models", t("Fetch models"));
   go.title = t("Ask the vendor for its model list with the URL and key typed, to pick from; nothing is saved");
-  row.append(ex, go);
+  // its models tested before the Save, as the editor's are (formtests.js)
+  // with Fetch models, under the field together where it is narrow
+  const btns = el("span", "add-models-acts");
+  btns.append(go, testButton({ id: "" }, t("Test models"), t("Send a tiny request to each model agents see, to find the ones that don't answer"), () => import("./formtests.js").then(() => addFormTest(draw), statusErr)));
+  row.append(ex, btns);
   const out = el("div", "models add-models-list");
   out.hidden = true;
   box.append(row, out);
@@ -11390,6 +11381,9 @@ function addFormModels(ex) {
       if (tell) c.append(tell);
       if (m.name) c.title = m.id;
       c.dataset.model = m.id;
+      // its dot once tested, and a right-click to test it alone (formtests.js)
+      self.addTested?.(c, m.id);
+      c.oncontextmenu = (e) => { e.preventDefault(); import("./formtests.js").then(() => addChipMenu(e, c, m.id, draw), statusErr); };
       c.onclick = (e) => { e.preventDefault(); draft.extra = on ? draft.extra.filter((x) => x !== m.id) : [...draft.extra, m.id]; sync(); draw(); };
       chips.append(c);
       shown++;
@@ -11611,13 +11605,15 @@ const modelTests = {};
 
 const testsOn = {};
 async function provTest(id, body) {
-  const run = Math.random().toString(36).slice(2), ac = new AbortController(), on = testsOn[id] ||= new Map();
+  // of: the form asked for, a new one's (id none) as it is open
+  const run = Math.random().toString(36).slice(2), ac = new AbortController(), on = testsOn[id] ||= new Map(), of = id || editing;
   on.set(run, ac);
   testBtns(id);
   try {
     const r = await api("provider/test", { ...body, id, run }, null, ac.signal);
-    if (editing === id && r?.results?.some((x) => x.v1)) draft?.onV1?.(r.results);
-    if (editing === id) draft?.onKeyRegion?.(r?.results?.find((x) => x.region)?.region);
+    const rs = r?.results || r?.keys?.flatMap((k) => k.results);
+    if (editing === of && rs?.some((x) => x.v1)) draft?.onV1?.(rs);
+    if (editing === of) draft?.onKeyRegion?.(rs?.find((x) => x.region)?.region);
     return r;
   }
   catch (e) { e.stopped = ac.signal.aborted; throw e; }
@@ -11705,7 +11701,7 @@ function renderModels(p) {
     // the API it was asked on said, where the answer says (01huadalang:
     // 右键选择测试只能测试出是不是通的，不能说什么协议是通的)
     const via = x?.protocol ? apiLabel(x.protocol) : "";
-    c.title = !x ? t("Testing…") : x.queued ? queuedSaid(x) : x.ok ? (via ? t("Answered via {api} in {took}", { api: via, took: ledTook(x.ms) }) : t("Answered in {took}", { took: ledTook(x.ms) })) : (via ? via + " · " : "") + testSaid(x);
+    c.title = !x ? t("Testing…") : x.byKey || (x.queued ? queuedSaid(x) : x.ok ? (via ? t("Answered via {api} in {took}", { api: via, took: ledTook(x.ms) }) : t("Answered in {took}", { took: ledTook(x.ms) })) : (via ? via + " · " : "") + testSaid(x));
   };
   // a chip's right-click tests that model alone (yonghe); off, saying why, where it can't be (ARNO)
   const noTest = modelTestWhy(p);
@@ -11838,6 +11834,7 @@ function renderModels(p) {
       if (shown >= 80 && !f && !showAll && !on) { hidden++; continue; }
       const off = m.disabled;
       const c = el("button", "mchip pick" + (on ? " on" : served.has(m.id) ? " auto" : "") + (noAPI(m) || off ? " noapi" : ""));
+      c.dataset.model = m.id; // the Routing page's model names lead here
       c.append(el("span", "", m.name && m.name !== m.id ? m.name : m.id));
       if (off) c.append(el("span", "badge", t("disabled")));
       const tell = tellTag(rawId(m) || tells.get(m.id));
@@ -12438,7 +12435,10 @@ function renderModels(p) {
   refresh.onclick = async () => {
     refresh.classList.add("busy");
     try {
-      const r = await api("provider/models", { ...asTyped(), id: p.id });
+      // and a plugin's options as the form has them, saved or not
+      // (withtee on X: "Free models only" turned off still listed the
+      // free models alone until a Save)
+      const r = await api("provider/models", { ...asTyped(), ...(draft?.pluginOptions ? { pluginOptions: draft.pluginOptions } : {}), id: p.id });
       // and how it differs from the list before, a second longer to read it (chen on Discord)
       const said = [t("{p}: {n} models", { p: p.name, n: r.count }), ...listChangeSaid(r.change)].join(" · ");
       status(said, "ok", statusShown(said, 3500) + 1000);
@@ -12449,8 +12449,9 @@ function renderModels(p) {
     } catch (e) { statusErr(e); refresh.classList.remove("busy"); }
   };
   // a tiny request to each model agents see (a vendor that answers can have one that doesn't),
-  // with the first ticked key that serves it (keySeeing, water5433)
-  const byKey = p.keyList?.filter((k) => k.on)[1] ? "\n" + t("Each model is tested with the first ticked key that can serve it") : "";
+  // on every ticked key where there are several (RainsFlyToDead on X:
+  // which keys are dead, which don't serve which models; keytests.js)
+  const byKey = p.keyList?.filter((k) => k.on)[1] ? "\n" + t("Each model is tested on every ticked key") : "";
   const testAll = testButton(p, t("Test models"), t("Send a tiny request to each model agents see, to find the ones that don't answer") + byKey + "\n" + t("Right-click a model to test just it"), async () => {
     let ids = servedIds(p).filter((id) => p.decideTest || !decidesModel(p, id));
     // a provider of image models alone: the ones ticked are drawn with (AlphaChatFun)
@@ -12460,7 +12461,12 @@ function renderModels(p) {
     for (const id of ids) got[id] = null;
     draw();
     try {
-      const r = await provTest(p.id, { ...asTyped(), test: ids });
+      const r = await provTest(p.id, { ...asTyped(), test: ids, every: !!byKey });
+      if (r.keys) {
+        await import("./keytests.js");
+        status(...keyTestsSaid(p, ids, r.keys, got));
+        return draw();
+      }
       r.results.forEach((x, i) => { got[ids[i]] = x; });
       const i = r.results.findIndex((x) => !x.ok), x = r.results[i], bad = r.results.filter((x) => !x.ok).length;
       // a queued model didn't answer, though it isn't a failure either
@@ -12675,7 +12681,7 @@ function renderRouting(p) {
   // #209, #408)
   const a = p.account;
   // — at 98%, In order once used up (#530), never when kept on the first (#524)
-  const own = (routing) => !a || (a.agent !== "codex" && a.agent !== "claude") ? ""
+  const own = (routing) => !a || p.isolated || (a.agent !== "codex" && a.agent !== "claude") ? ""
     : " " + (p.signInMoves?.mode === "gateway" && !keptLogin(p) && !p.keepLogin
       ? gatewayMovesLine(a.agentName)
       : keptLogin(p)
@@ -12894,7 +12900,7 @@ function pluginMethod(sub, site) {
 // magpie, signs in and carries the requests.
 function pluginSubs() {
   return ((providers || panelAccts)?.plugins || []).map((x) => ({
-    agent: x.id, pid: x.pid, name: x.name, icon: x.icon, plugin: x, own: true, single: !!x.single, importable: x.importable, risk: x.id == "agy-cli",
+    agent: x.id, pid: x.pid, name: x.name, icon: x.icon, plugin: x, own: true, single: !!x.single, importable: x.importable, risk: x.id == "agy-cli" || x.id == "agy-tui",
     get plans() { return t("from the plugin {spec}", { spec: x.spec }); },
   }));
 }
@@ -12922,6 +12928,29 @@ let signing = null;
 // stopSignIn tells the server the sign-in under way is given up
 const stopSignIn = () => { if (signing?.id) api("signin/" + signing.id + "/cancel", {}).catch(() => {}); };
 const signingOpen = () => signing?.state === "waiting" || signing?.state === "installing";
+// A sign-in's device code is copied on its own when it first shows (孙悟元
+// on Discord), once a sign-in: Open again, a poll or a code that changes
+// leave the clipboard alone. One that can't be copied stays quiet; the
+// code's Copy is there. ok: copied, the button of that code holds its
+// tick; popped: the tick has had its pop.
+let codeCopied = { id: "", code: "", ok: false, popped: false };
+function copyCodeOnce() {
+  const flow = signing;
+  if (!flow?.id || !flow.code || flow.state !== "waiting" || codeCopied.id === flow.id) return;
+  codeCopied = { id: flow.id, code: flow.code, ok: false, popped: false };
+  copyQuietly(flow.code).then((ok) => {
+    if (!ok || codeCopied.id !== flow.id) return;
+    codeCopied.ok = true;
+    if (signing?.id !== flow.id || signing.code !== flow.code) return;
+    // tick the button in place: drawing the sign-in again could take a
+    // field, or a button under the pointer, from under the user
+    for (const c of document.querySelectorAll(".devcode")) {
+      if (c.querySelector("code")?.textContent !== flow.code) continue;
+      flashCopied(c.querySelector("button.copy"), true);
+      codeCopied.popped = true;
+    }
+  });
+}
 let justAdded = ""; // the account that just came in, to greet it
 const accountToolsOpen = new Set(); // rows whose ⋯ is open
 
@@ -12967,6 +12996,7 @@ async function startSignIn(agent, risky, site, o = {}) {
     signing = { ...(await api("signin", body)), ...keep };
     if (web && signing.url && !signing.linkOnly) signInPage(signing.url);
     renderProviders();
+    copyCodeOnce();
     followSignIn(signing.id);
   } catch (e) {
     signing = { agent, ...keep, proxy: o.proxy ?? signInProxyOf(agent, o.user), state: "failed", error: e.message };
@@ -13011,7 +13041,7 @@ async function followSignIn(id) {
       if (signing.state === "installing" && st.state === "waiting" && st.url && !st.opened && !signing.linkOnly) {
         signInPage(st.url, id);
       }
-      if (signing.state !== st.state || signing.url !== st.url || signing.code !== st.code) { signing = { ...st, ...signingKept() }; renderProviders(); }
+      if (signing.state !== st.state || signing.url !== st.url || signing.code !== st.code) { signing = { ...st, ...signingKept() }; renderProviders(); copyCodeOnce(); }
       continue;
     }
     if (st.state === "done") return signedIn(st);
@@ -13095,6 +13125,7 @@ async function startPluginSignIn(sub, method, inputs = {}, o = {}) {
     // opened: the plugin's own CLI opened the page already (Grok Build's)
     if (web && signing.url && !signing.opened && !signing.linkOnly) signInPage(signing.url);
     renderProviders();
+    copyCodeOnce();
     followSignIn(signing.id);
   } catch (e) {
     if (signing?.agent !== sub.agent) return;
@@ -13429,7 +13460,14 @@ function renderSigning(sub) {
   }
   if (signing.code) {
     const code = el("span", "devcode");
-    code.append(el("code", "", signing.code), copyBtn(signing.code, t("Code")));
+    const cp = copyBtn(signing.code, t("Code"));
+    // copied on its own (copyCodeOnce): the tick pops once, then holds
+    if (codeCopied.ok && codeCopied.id === signing.id && codeCopied.code === signing.code) {
+      flashCopied(cp, true);
+      if (codeCopied.popped) cp.classList.add("held");
+      codeCopied.popped = true;
+    }
+    code.append(el("code", "", signing.code), cp);
     tt.append(code);
   }
   box.append(tt);
@@ -13653,6 +13691,8 @@ function forgetOwnTitle(a) {
 // place of the first (#524), "" when none or switch-only (#1907)
 function keptLogin(p) {
   const a = p?.account;
+  // kept apart from Claude Code (#9811): the order is the gateway's alone
+  if (a?.agent === "claude" && p.isolated) return ((a.logins || []).find((l) => l.on && !l.paused && !l.lapsed) || a.logins?.[0])?.user || "";
   if (!a || (a.agent !== "codex" && a.agent !== "claude") || !p.keepLogin || p.switchOnly || !p.keepLoginAs) return "";
   const as = p.keepLoginAs.toLowerCase();
   return (a.logins || []).find((l) => (l.user || "").toLowerCase() === as)?.user || "";
@@ -13711,7 +13751,7 @@ function renderAccounts(a, p) {
   const byQuota = byQuotaOf(p);
   const makeFirst = (l) => {
     const b = el("button", "text", t("Make first"));
-    b.title = byQuota ? firstNoteOf(p, l.user) : t("The gateway uses this account first; {agent} stays signed in to {user}", { agent: a.agentName, user: shownText(p, kept) });
+    b.title = byQuota ? firstNoteOf(p, l.user) : p.isolated ? t("The gateway uses this account first") : t("The gateway uses this account first; {agent} stays signed in to {user}", { agent: a.agentName, user: shownText(p, kept) });
     b.onclick = () => { b.classList.add("busy"); putFirst(a, p, l); };
     return b;
   };
@@ -13801,7 +13841,7 @@ function renderAccounts(a, p) {
     if (p) pill(laneLimitPill(p, l.user, p.id + "@" + String(l.user).toLowerCase(), shownText(p, l.user)));
     // its credits, as on its Usage card (jojonas_xyz on X)
     if (a.agent === "codex" && !sub?.plugin && !unusable(l)) {
-      const c = creditsRow({ provider: "codex", user: l.user }, "acc-credits");
+      const c = creditsRow({ provider: "codex", user: l.user, windows: quota?.[l.user]?.windows }, "acc-credits");
       if (c) tools.append(c);
     }
     if (a.agent === "codex" && !sub?.plugin && !l.active && (l.accessOnly || !l.lapsed)) {
@@ -13925,7 +13965,7 @@ function renderAccounts(a, p) {
     list.append(row);
   }
   // the owner, 11-11; off: the account kept (#524); drawn by autoswitchtip.js
-  if ((a.agent === "codex" || a.agent === "claude") && several && p) {
+  if ((a.agent === "codex" || a.agent === "claude") && several && p && !p.isolated) {
     const at = el("div");
     if (window.autoSwitchBox) list.append(autoSwitchBox(a, p, ls, kept));
     else list.append(at), import("./autoswitchtip.js").then(() => at.isConnected && at.replaceWith(autoSwitchBox(a, p, ls, kept)), () => {});
@@ -13933,7 +13973,7 @@ function renderAccounts(a, p) {
   // Only switch {agent}'s sign-in, agy's Switch automatically (#1908) and
   // Restart the Codex app, in switchticks.js: drawn here alone
   const cx = a.agent === "codex";
-  if (p && (cx && several || a.agent === "claude" || a.agent === "agy-cli" || cx && p.restartApp)) {
+  if (p && !p.isolated && (cx && several || a.agent === "claude" || a.agent === "agy-cli" || cx && p.restartApp)) {
     const at = el("div");
     if (window.switchTicks) list.append(...switchTicks(a, p, several));
     else list.append(at), import("./switchticks.js").then(() => at.isConnected && at.replaceWith(...switchTicks(a, p, several)), () => {});
@@ -14976,6 +15016,8 @@ async function accountAction(path, body, okMsg, confirmed = false, say = (m) => 
     renderProviders();
     state = await api("state");
     renderAgents();
+    // its rows under Resets and Warm up go with it (codexUsers; visamzh on X)
+    if (path === "login/forget" && prefs) loadSettings().catch(() => {});
     // a pick of agy's account that what runs held back (provider.AgyPick),
     // said by switchticks.js, whichever list it was made from
     saidMoved(providers?.agyPick ? await import("./switchticks.js").then(() => agyPickSaid(providers.agyPick)) : okMsg);
@@ -15513,13 +15555,14 @@ const touchScreen = () => matchMedia("(pointer: coarse)").matches, typeFirst = (
 // reader can't make (the page scrolls in its .views): a phone's keyboard
 // showing the field it is up for, or going down
 const keyboardMoved = (e) => e.target === document && touchScreen();
-// holdMenu makes box the app menu: Escape, a click outside it, a resize
-// or the scroll it is given closes it, and done runs once it is closed.
+// holdMenu makes box the app menu: Escape (menuEscape), a click outside
+// it, a resize or the scroll it is given closes it, and done runs once it
+// is closed.
 // On a touch screen a resize, or the window scrolled, is a keyboard
 // coming or going, the menu's own field's often: the menu is placed again
 // (box.placed, from placeMenu).
 function holdMenu(box, anchor, own, scroll, done) {
-  const keys = (e) => { if (e.key !== "Escape") return own(e); e.preventDefault(); e.stopPropagation(); closeProtoMenu(); anchor.focus(); };
+  const keys = own;
   const outside = (e) => { if (!box.contains(e.target) && !anchor.contains(e.target)) closeProtoMenu(); };
   const resize = () => touchScreen() && anchor.isConnected ? box.placed?.() : closeProtoMenu();
   const scrolled = (e) => keyboardMoved(e) ? anchor.isConnected && box.placed?.() : scroll(e);
@@ -15542,6 +15585,23 @@ function closeProtoMenu() {
   protoMenu = null;
   done?.();
 }
+// menuEscape: an open menu or popover takes Escape first, wherever it was
+// pressed, and the next one goes to what is under it (a dialog's own
+// Escape: the Library's, a confirmation's), as on the Mac. On the window
+// in capture, so it comes before every listener on the document, whichever
+// was added first (zhangwj9991 on X: the Library's dialog closed on Escape
+// and left its open menu on the screen).
+addEventListener("keydown", (e) => {
+  const [close, at] = e.key !== "Escape" ? [] : pick ? [closePicker, pick.anchor] : protoMenu ? [closeProtoMenu, protoMenu.anchor]
+    : agentMenu ? [closeAgentMenu, agentMenu.anchor] : agentModels ? [closeAgentModels, agentModels.anchor] : [];
+  if (!close) return;
+  e.preventDefault();
+  e.stopPropagation();
+  close();
+  at.focus(NO_SCROLL);
+}, true);
+// closeMenus: what a dialog going away (closeModal) leaves open over it
+const closeMenus = () => { closePicker(); closeProtoMenu(); closeAgentMenu(); closeAgentModels(); };
 // scrollCloses: only the reader's scroll outside box closes the menu; any
 // other is put back by the click guard (guardUntil)
 function scrollCloses(box, e) {
@@ -15825,7 +15885,11 @@ async function providerAction(action, body, okMsg, base = "provider/") {
     renderAgents();
     // a provider saved at the region its key is of (providers.placed, the
     // region's name): Sidrune AI's China key typed in at Global
-    saidMoved(providers.placed ? t("Saved at {region}: the key is that region's", { region: t(providers.placed) }) : okMsg);
+    // a Remote magpie saved that this computer couldn't connect to
+    // (providers.unreached, remote_reach.go): what to check on its computer
+    const u = providers.unreached;
+    if (u) saidMoved(remoteUnreachedMsg(u), undefined, true);
+    else saidMoved(providers.placed ? t("Saved at {region}: the key is that region's", { region: t(providers.placed) }) : okMsg);
     return true;
   } catch (e) {
     // a Remove may have gone through before what failed: the list as it is
@@ -15863,13 +15927,22 @@ function doneSaving(b) {
   if (b.dataset.label !== undefined) { b.textContent = b.dataset.label; delete b.dataset.label; }
 }
 
+// what to check on the computer of a Remote magpie that this one couldn't
+// connect to, by how it failed (provider.RemoteReach; EKvan on Discord)
+function remoteUnreachedMsg(u) {
+  const at = { host: u.host, port: u.port };
+  if (u.kind === "refused") return t("Saved, but nothing on {host} takes connections on port {port}: check that magpie is running there with Share on local network on", at);
+  if (u.kind === "name") return t("Saved, but this computer couldn't find {host}: use that computer's IP address, as Share on local network's Address row there shows it", at);
+  return t("Saved, but {host} didn't answer on port {port}: that computer may be off or asleep, at another address, or its firewall blocks the port. Share on local network must be on there too", at);
+}
+
 // saidMoved says what was done, and which agents it moved off models it
 // took away (a provider switched off or removed, the last account signed
 // out: #200), each to the same model elsewhere or back to its default.
-function saidMoved(okMsg, list = providers?.moved) {
+function saidMoved(okMsg, list = providers?.moved, warn = false) {
   // one magpie couldn't move (its file unwritable) is still on the model
   // gone, and the change made all the same
-  let stuck = false;
+  let stuck = warn;
   const moved = (list || []).map((m) => {
     const who = m.field === "model" ? m.agent : m.agent + " " + m.field;
     if (m.error) { stuck = true; return t("{agent} is still on {model}, which magpie no longer serves: {error}", { agent: who, model: m.from, error: m.error }); }
@@ -17164,7 +17237,7 @@ function balanceCurve(sub) {
   const last = pts[pts.length - 1], out = last.v > 0 && tr.runsOut ? Date.parse(tr.runsOut) : null;
   const pace = el("span", "qc-range");
   head.append(el("span", "", t("Balance over time")), pace);
-  box.title = t("Solid: the balance as magpie read it. Dashed: a straight line fitted through it since the last top-up, carried on to where it runs out. Click to enlarge.");
+  box.title = t("Solid: the balance as magpie read it, or the one typed less what was spent since. Dashed: a straight line fitted through it since the last top-up, carried on to where it runs out. Click to enlarge.");
   const W = 300, H = 60;
   const g = sv("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", class: "qc-plot", role: "img" });
   curveZoom(box, g);
@@ -18336,6 +18409,8 @@ function creditsRow(q, cls) {
   const say = el("span", "ar-say");
   say.append(el("b", "", t("Use credits:")), document.createTextNode(" " + t(on ? "when its windows run out, so a task goes on" : "no — held when a window runs out")));
   say.title = creditsTitle(on);
+  // unless a cap the user set holds it below 100%, before any are spent
+  if (on) modDraw("creditsHeldSay", () => import("./creditscap.js"), () => creditsHeldSay(q, say));
   row.dataset.user = q.user;
   row.append(say, creditsButton(q));
   if (on) {
@@ -19049,13 +19124,6 @@ function ledHistMedian(h) {
     seen += h[b];
   }
   return sum / 2;
-}
-// a sum's histograms of its replies' own speeds and floors (usage.Rates)
-// with another's counted in, for a row that adds rows up
-function ledRatesPlus(a = {}, b) {
-  const out = { s: { ...a.s }, f: { ...a.f } };
-  for (const k in out) for (const bin in b[k]) out[k][bin] = (out[k][bin] || 0) + b[k][bin];
-  return out;
 }
 // timed replies' tokens a second after their first (usage.Totals.Speed):
 // the median of their own speeds, so a few replies held for minutes before
@@ -19789,7 +19857,7 @@ async function loadSettings() {
   // rebuilt under whoever is typing in it
   syncView = null;
   // gateway mode turned in another tab, or the agents here come and gone
-  if (web && !!s.gatewayOn !== gatewayMode) setGatewayMode(!!s.gatewayOn);
+  if (web && (!!s.gatewayOn !== gatewayMode || s.gatewayOn && (s.gatewayWhy || "") !== gatewayWhy)) setGatewayMode(!!s.gatewayOn, s.gatewayWhy);
   $("#setUnread")?.remove(); // settingsunread.js's line, once read
   renderSettings();
 }
@@ -22704,7 +22772,7 @@ async function show(v) {
   jumpNext = false;
   // a built-in page a plugin's page replaces (magpie.page.replaces) opens that
   v = magpie.replacing?.(v) || v;
-  if (gatewayMode && GATEWAY_HIDES.includes(v)) v = "providers";
+  if (gatewayHides(v)) v = "providers";
   v = offView(v);
   if (v !== view) {
     if (view === "providers" && (editing !== null || importing || importingApps)) {
@@ -22796,12 +22864,13 @@ if (mode === "window") for (const b of $("#nav").querySelectorAll("button[data-v
   b.onclick = () => { if (window.navFold?.(b.dataset.view)) return b.blur(); show(b.dataset.view).then((went) => { if (!went) navTopGo(navTopOn(), true); }); b.blur(); };
 }
 // gateway mode's pages' tabs; the page open, one of them, gives way to Providers
-function setGatewayMode(on) {
+function setGatewayMode(on, why) {
   gatewayMode = on;
+  gatewayWhy = on ? why || "" : "";
   document.body.classList.toggle("gateway-mode", on);
   if (mode !== "window") return;
   navHides();
-  if (on && GATEWAY_HIDES.includes(view)) show("providers");
+  if (gatewayHides(view)) show("providers");
   else if (!sideNav()) slide($("#nav"), "nav");
   navSubs();
 }
@@ -22820,7 +22889,7 @@ function navHides() {
   if (mode !== "window") return;
   // the reader's own order (navorder.js), imported only once there is one
   window.navArrange ? navArrange() : navList("Order").length && import("./navorder.js").then(navHides, () => {});
-  for (const b of $("#nav").querySelectorAll("button[data-view]")) b.hidden = (gatewayMode && GATEWAY_HIDES.includes(b.dataset.view)) || featureHides(b) || navMine().includes(b.dataset.view);
+  for (const b of $("#nav").querySelectorAll("button[data-view]")) b.hidden = gatewayHides(b.dataset.view) || featureHides(b) || navMine().includes(b.dataset.view);
 }
 function applyFeatures(list) {
   if (!Array.isArray(list)) return;

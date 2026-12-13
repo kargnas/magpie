@@ -401,6 +401,8 @@ type stateJSON struct {
 	// this read finds it (stateGatewayMode); nil for the app's windows and
 	// a page another magpie serves
 	GatewayMode *bool `json:"gatewayMode,omitempty"`
+	// GatewayWhy is why it is on (gatewaymode.Decide's), "" while off
+	GatewayWhy string `json:"gatewayWhy,omitempty"`
 	// JSRoutings are the routings JS gateway plugins serve now
 	// ("<plugin>/<name>"), for every routing picker: here, not only in
 	// settingsJSON, which the page reads on Settings alone, so a page
@@ -1379,15 +1381,28 @@ func staticSum(name string, root bool) (sum [32]byte, page []byte, ok bool) {
 			return a.sum, a.page, true
 		}
 	}
-	b, err := fs.ReadFile(staticFS(), name)
-	if err != nil {
-		return sum, nil, false
-	}
 	if root {
-		b = versionedPage(b)
-		page = b
+		b, err := fs.ReadFile(staticFS(), name)
+		if err != nil {
+			return sum, nil, false
+		}
+		page = versionedPage(b)
+		sum = sha256.Sum256(page)
+	} else {
+		// hashed as it is read: ReadFile copied each file whole, ~10 MB
+		// of the UI's files on a launch's first page load
+		f, err := staticFS().Open(name)
+		if err != nil {
+			return sum, nil, false
+		}
+		h := sha256.New()
+		_, err = io.Copy(h, f)
+		f.Close()
+		if err != nil {
+			return sum, nil, false
+		}
+		h.Sum(sum[:0])
 	}
-	sum = sha256.Sum256(b)
 	if staticFixed {
 		staticSums.Store(key, staticFile{sum, page})
 	}
@@ -1536,8 +1551,9 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		}
 		// and whether it is a gateway's page alone (gatewaymode.go), so the
 		// pages left out never show
-		if on, _ := gatewayMode(ownWeb(w)); on {
+		if on, why := gatewayMode(ownWeb(w)); on {
 			boot["gateway"] = true
+			boot["gatewayWhy"] = why
 		}
 		// and the built-in plugins it leaves out (builtins.go), gone
 		// before the first paint rather than after the settings come
@@ -1639,7 +1655,7 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			return
 		}
 		s := state()
-		s.GatewayMode = stateGatewayMode(ownWeb(w), len(s.Agents))
+		s.GatewayMode, s.GatewayWhy = stateGatewayMode(ownWeb(w), len(s.Agents))
 		if sum, ok := writeStateJSON(rw, s); ok {
 			keepStateSummed(s, sum)
 		}

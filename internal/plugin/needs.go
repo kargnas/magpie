@@ -62,7 +62,7 @@ func tooNew(pkg, version string) string {
 
 // newerThanThis is needs when it is a magpie newer than this one, else "".
 func newerThanThis(needs string) string {
-	if needs == "" || !update.Released(MagpieVersion) || !update.Newer(needs, update.Upstream(MagpieVersion)) {
+	if needs == "" || !update.Released(MagpieVersion) || !update.Newer(needs, update.UpstreamVersion(MagpieVersion)) {
 		return ""
 	}
 	return needs

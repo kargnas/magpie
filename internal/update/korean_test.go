@@ -28,8 +28,8 @@ func TestUpstreamOfKoreanVersions(t *testing.T) {
 		"0.1.6059-kor.1": "0.1.6059-kor.1",
 		"dev":            "dev",
 	} {
-		if got := Upstream(v); got != want {
-			t.Errorf("Upstream(%q) = %q, want %q", v, got, want)
+		if got := UpstreamVersion(v); got != want {
+			t.Errorf("UpstreamVersion(%q) = %q, want %q", v, got, want)
 		}
 	}
 }

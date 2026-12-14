@@ -184,6 +184,7 @@ var cliForRoute = map[string]string{
 	"GET /api/agent-models/{id}":           "magpie models",
 	"POST /api/agents/uninstall/{id}":      "magpie agents uninstall",
 	"GET /api/settings":                    "magpie settings list",
+	"GET /api/ram":                         "magpie heap",
 	"POST /api/settings":                   "magpie settings set",
 	"POST /api/settings/account-discovery": "magpie accounts discovery",
 	"POST /api/settings/search-api":        "magpie search",
@@ -213,6 +214,7 @@ var cliForRoute = map[string]string{
 	"GET /api/settings/https":              "magpie https",
 	"POST /api/settings/https":             "magpie https on",
 	"POST /api/settings/lan":               "magpie lan on",
+	"POST /api/settings/tunnels":           "magpie lan tunnels on",
 	"POST /api/settings/https/ca":          "magpie https ca",
 	"POST /api/settings/https/import":      "magpie https import",
 	"POST /api/settings/https/remove":      "magpie https remove",
@@ -223,6 +225,7 @@ var cliForRoute = map[string]string{
 	"GET /api/library":                     "magpie library",
 	"GET /api/library/native":              "magpie library native",
 	"POST /api/library/{what}/{action}":    "magpie library",
+	"POST /api/library/skills/diff":        "magpie library skill diff",
 	"GET /api/plugins":                     "magpie plugin",
 	"POST /api/plugins/{op}":               "magpie plugin",
 	"GET /api/login/usage":                 "magpie quota",
@@ -460,6 +463,7 @@ var notYet = map[string]string{
 	"POST /api/library/bili/settings":            L,  // library.go
 	"POST /api/library/bili/update":              L,  // library.go
 	"POST /api/library/ctxmode":                  L,  // library.go
+	"POST /api/library/ctxmode/update":           L,  // library.go
 	"POST /api/library/market/about":             L,  // library.go
 	"POST /api/library/check/market":             L,  // library.go: a market skill's check before it is added
 	"GET /api/library/check/servers":             L,  // library.go: the MCP server check's findings; no command yet
@@ -548,6 +552,8 @@ var notYet = map[string]string{
 	"POST /api/plugins/registry":                 P,  // plugins.go
 	"GET /api/privacy-model":                     S2, // privacymodel.go
 	"POST /api/privacy-model":                    S2, // privacymodel.go
+	"GET /api/image-reader":                      S2, // imagereader.go
+	"POST /api/image-reader":                     S2, // imagereader.go
 	"GET /api/claude/mode":                       P,  // providers.go
 	"GET /api/gateway/call":                      P,  // providers.go
 	"GET /api/icons/{name}":                      W,  // providers.go

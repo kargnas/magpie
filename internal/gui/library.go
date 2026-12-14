@@ -245,7 +245,7 @@ func revealable(v *library.View) []string {
 	}
 	// an agent's own by a library skill's name, and where it links to
 	for _, s := range v.SameNameSkills {
-		out = append(out, s.Path, s.Link)
+		out = append(out, s.Path, s.Link, s.LibPath)
 	}
 	for _, h := range v.FoundHooks {
 		out = append(out, h.File)
@@ -485,6 +485,21 @@ func libraryRoutes(mux *http.ServeMux, w Windows) {
 		// named after its content: a new picture is a new name
 		rw.Header().Set("Cache-Control", "max-age=31536000, immutable")
 		http.ServeFile(rw, r, f)
+	})
+	// what differs between the library's skill and an agent's own copy of
+	// it, at the path the page lists it by (#9872, skill_ownway.go)
+	mux.HandleFunc("POST /api/library/skills/diff", func(rw http.ResponseWriter, r *http.Request) {
+		var in struct{ Name, Path string }
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			fail(rw, err)
+			return
+		}
+		d, err := library.SkillCopyDiff(in.Name, in.Path)
+		if err != nil {
+			fail(rw, err)
+			return
+		}
+		writeJSON(rw, d)
 	})
 	mux.HandleFunc("POST /api/library/skills/probe", func(rw http.ResponseWriter, r *http.Request) {
 		var in struct{ Source, Job string }
@@ -827,7 +842,31 @@ func libraryRoutes(mux *http.ServeMux, w Windows) {
 	// context-mode: which agents have it, and switching one on or off with
 	// that agent's own install and uninstall
 	mux.HandleFunc("GET /api/library/ctxmode", func(rw http.ResponseWriter, r *http.Request) {
-		writeJSON(rw, library.ReadCtxMode())
+		v := library.ReadCtxMode()
+		// npm's latest context-mode, as billion-context's below: drawn
+		// without it when the registry doesn't answer in time
+		checked := make(chan *library.CtxModeView, 1)
+		go func() { c := *v; c.CheckLatest(); checked <- &c }()
+		select {
+		case v = <-checked:
+		case <-time.After(3 * time.Second):
+		}
+		writeJSON(rw, v)
+	})
+	// updating context-mode for one agent that has it, with that agent's
+	// own update command
+	mux.HandleFunc("POST /api/library/ctxmode/update", func(rw http.ResponseWriter, r *http.Request) {
+		var in struct{ Agent string }
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			fail(rw, err)
+			return
+		}
+		v, err := library.UpdateCtxMode(in.Agent)
+		if err != nil {
+			fail(rw, err)
+			return
+		}
+		writeJSON(rw, v)
 	})
 	mux.HandleFunc("POST /api/library/ctxmode", func(rw http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -1163,6 +1202,7 @@ func libraryRoutes(mux *http.ServeMux, w Windows) {
 			On     bool              // every skill or server given to the agents, or taken from them
 			How    string            // link or copy: how skills are given to Agent, or to every agent with none (#896)
 			Tag    string            // the release tag a pinned plugin is upgraded to (plugins/upgrade, #7549)
+			Path   string            // the agent's copy of a skill that wins (skills/pick-copy, #9872); "" the library's
 
 			// a subagent's front matter as its editor's text, in
 			// Subagent.Shape's words; nil keeps what it had
@@ -1447,6 +1487,14 @@ func libraryRoutes(mux *http.ServeMux, w Windows) {
 		case "skills/auto-update":
 			// fetched again by themselves when changed there (skill_autoupdate.go)
 			res, err = library.SetAutoUpdateSkills(in.On)
+		case "skills/own-way":
+			// how an agent's own skill by a library skill's name is
+			// settled: keep, library or ask (#9872, skill_ownway.go)
+			res, err = library.SetSkillOwnWay(in.How)
+		case "skills/pick-copy":
+			// one of the copies that differ wins: Path is an agent's
+			// copy's path, "" the library's (#9872)
+			res, err = library.PickSkillCopy(in.Name, in.Path)
 		case "skills/router":
 			// magpie's one skill listing the rest (skill_router.go)
 			res, err = library.SetSkillRouter(in.On)

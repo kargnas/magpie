@@ -79,6 +79,7 @@
   "Select sessions under": "토큰 사용량이 다음 미만인 세션 선택",
   "Sessions deleted here wait in magpie's trash, to be restored.": "여기서 삭제한 세션은 magpie 휴지통에 보관되어 복원할 수 있어요.",
   "Sessions under \"Seen through the gateway\" have no {agent} files on this computer, so they can't be resumed here. Delete takes one off this list and moves any conversation magpie recorded of it to its trash; Usage keeps what it spent.": "\"게이트웨이에서 확인됨\" 아래의 세션은 이 컴퓨터에 {agent} 파일이 없어서 여기서 이어 갈 수 없어요. 삭제하면 이 목록에서 빠지고, magpie가 기록한 대화가 있으면 휴지통으로 옮겨져요. 사용량에는 그 비용이 그대로 남아요.",
+  "Show older sessions": "이전 세션 표시",
   "Show the rest": "나머지 표시",
   "Show their sessions": "세션 표시",
   "Show these agents' sessions too?": "이 에이전트의 세션도 표시할까요?",

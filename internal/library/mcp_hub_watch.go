@@ -29,7 +29,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -208,15 +207,12 @@ func (c *httpSession) listen(ctx context.Context, opened, changed func()) error 
 		return err
 	}
 	c.mu.Lock()
-	for k, v := range c.hdr {
-		req.Header[k] = slices.Clone(v)
-	}
-	session, version := c.session, c.version
+	req.Header = c.headersLocked()
+	session := c.session
 	c.mu.Unlock()
 	req.Header.Set("Accept", "text/event-stream")
 	if session != "" {
 		req.Header.Set("Mcp-Session-Id", session)
-		req.Header.Set("MCP-Protocol-Version", version)
 	}
 	res, err := checkClient.Do(req)
 	if err != nil {

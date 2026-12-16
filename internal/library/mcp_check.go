@@ -1247,11 +1247,19 @@ func newHTTPSession(ctx context.Context, s *Server) (*httpSession, *ServerHealth
 	if bad != nil {
 		return nil, bad
 	}
-	c := &httpSession{s: s, hdr: hdr, version: mcpProtocol}
+	c := &httpSession{s: s, hdr: hdr}
 	if s.Transport == "http" && mcpauth.SignedIn(s.Name, s.URL) {
 		c.tok = strings.TrimPrefix(hdr.Get("Authorization"), "Bearer ")
 	}
 	return c, nil
+}
+
+func (c *httpSession) headersLocked() http.Header {
+	h := c.hdr.Clone()
+	if c.version != "" {
+		h.Set("MCP-Protocol-Version", c.version)
+	}
+	return h
 }
 
 func (c *httpSession) post(ctx context.Context, body []byte) (*http.Response, error) {
@@ -1260,10 +1268,8 @@ func (c *httpSession) post(ctx context.Context, body []byte) (*http.Response, er
 		return nil, err
 	}
 	c.mu.Lock()
-	for k, v := range c.hdr {
-		req.Header[k] = slices.Clone(v)
-	}
-	session, version, params := c.session, c.version, c.params
+	req.Header = c.headersLocked()
+	session, params := c.session, c.params
 	c.mu.Unlock()
 	if req.Header.Get(gateway.RouterHeader) != "" {
 		// the routers this request's call came through, not the dial's: a
@@ -1280,7 +1286,6 @@ func (c *httpSession) post(ctx context.Context, body []byte) (*http.Response, er
 		}
 	} else if session != "" {
 		req.Header.Set("Mcp-Session-Id", session)
-		req.Header.Set("MCP-Protocol-Version", version)
 	}
 	return checkClient.Do(req)
 }
@@ -1445,7 +1450,7 @@ func (c *httpSession) initialize(ctx context.Context) *ServerHealth {
 	}
 	if op.md != nil {
 		c.mu.Lock()
-		c.md, c.init, c.version, c.session = op.md, op.md.result, op.md.version, ""
+		c.md, c.init, c.session = op.md, op.md.result, ""
 		c.mu.Unlock()
 		return nil
 	}
@@ -1474,7 +1479,7 @@ func (c *httpSession) initialize(ctx context.Context) *ServerHealth {
 // end tells the server the session is done with, when it gave one.
 func (c *httpSession) end() {
 	c.mu.Lock()
-	hdr, session := c.hdr.Clone(), c.session
+	hdr, session := c.headersLocked(), c.session
 	c.mu.Unlock()
 	if session != "" {
 		endSession(c.s.URL, hdr, session)

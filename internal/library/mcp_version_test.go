@@ -223,6 +223,65 @@ func TestServerOfNoVersion(t *testing.T) {
 	}
 }
 
+func TestServerHTTPVersionWithoutSessionID(t *testing.T) {
+	hubSandbox(t)
+	const version = "2025-11-25"
+	var initialized atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var m rpcMsg
+		if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+			t.Errorf("%s: %v", r.Method, err)
+			return
+		}
+		if sid := r.Header.Get("Mcp-Session-Id"); sid != "" {
+			t.Errorf("%s sent session %q", m.Method, sid)
+		}
+		v := r.Header.Get("MCP-Protocol-Version")
+		w.Header().Set("Content-Type", "application/json")
+		if m.Method == "initialize" {
+			if v != "" {
+				t.Errorf("initialize sent protocol header %q before negotiation", v)
+			}
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":%q,"capabilities":{"tools":{}}}}`, m.ID, version)
+			return
+		}
+		if v != version {
+			t.Errorf("%s: MCP-Protocol-Version = %q, want %q", m.Method, v, version)
+			http.Error(w, "MCP-Protocol-Version header is required.", http.StatusBadRequest)
+			return
+		}
+		switch m.Method {
+		case "notifications/initialized":
+			initialized.Add(1)
+			w.WriteHeader(http.StatusAccepted)
+		case "tools/list":
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"tools":[{"name":"query","inputSchema":{"type":"object"}}]}}`, m.ID)
+		case "tools/call":
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"content":[{"type":"text","text":"found"}]}}`, m.ID)
+		default:
+			t.Errorf("unexpected method %q", m.Method)
+		}
+	}))
+	defer srv.Close()
+	web := Server{Name: "web", Transport: "http", URL: srv.URL}
+	if h := CheckServer(t.Context(), &web); h.State != "ok" || h.Tools != 1 {
+		t.Errorf("check: %+v", h)
+	}
+	ok(t)(SaveServer("", web))
+	ok(t)(SetMCPHub(true))
+	hub := theHub{}
+	if tools := hubNames(hub.Tools(t.Context(), "")); len(tools) != 1 || tools[0] != "web/query" {
+		t.Fatalf("router tools: %v", tools)
+	}
+	res, err := hub.Call(t.Context(), "", "web", "query", json.RawMessage(`{}`))
+	if err != nil || hubText(t, res) != "found" {
+		t.Fatalf("router call: %s %v", res, err)
+	}
+	if n := initialized.Load(); n != 2 {
+		t.Fatalf("got %d initialized notifications, want one from the check and one from the router", n)
+	}
+}
+
 func TestVersionAsked(t *testing.T) {
 	msg := func(data string) *rpcMsg {
 		m := &rpcMsg{}

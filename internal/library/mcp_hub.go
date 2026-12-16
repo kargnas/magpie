@@ -1565,7 +1565,7 @@ func (h *httpConn) ask(ctx context.Context, method string, params any) (*rpcMsg,
 			h.c.mu.Lock()
 			same := h.c.session == session
 			if same {
-				h.c.session = ""
+				h.c.session, h.c.version = "", ""
 			}
 			h.c.mu.Unlock()
 			var again *ServerHealth

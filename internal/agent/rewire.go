@@ -123,7 +123,7 @@ func setAgain(as []*Agent) (moved []string, errs []error) {
 		// the address magpie wrote follows it (wiredAt), and the key it
 		// sealed where it can't be read back (sealedKey)
 		for k, v := range stashLoad() {
-			if strings.HasSuffix(k, wiredAt) || strings.HasSuffix(k, sealedKey) {
+			if strings.HasSuffix(k, wiredAt) || strings.HasSuffix(k, sealedKey) || strings.HasSuffix(k, capsRecord) {
 				was[k] = v
 			}
 		}

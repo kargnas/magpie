@@ -7,9 +7,9 @@ import (
 	"github.com/yetone/magpie/internal/settings"
 )
 
-// magpie update mirror says where updates come from: GitHub only, whatever
-// Settings' update source says (update.Source), so it never names
-// usemagpie.ai (coldin04 on X).
+// magpie update mirror says where updates come from as Settings' update
+// source has it: on GitHub only it never names usemagpie.ai (coldin04 on
+// X), on usemagpie.ai only it says no mirror is used.
 func TestUpdateMirrorSaysTheSource(t *testing.T) {
 	groupsHome(t)
 	for _, c := range []struct {

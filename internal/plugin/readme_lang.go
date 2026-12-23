@@ -37,8 +37,6 @@ func readmeTags(lang string) []string {
 		}
 	case "ja":
 		tags = []string{l, "ja", "jp"}
-	case "ko":
-		tags = []string{l, "ko", "ko-kr", "kr"}
 	default:
 		tags = []string{l, base}
 	}

@@ -1,5 +1,8 @@
 # Notes for coding agents
 
+This is kargnas/magpie, yetone/magpie with a few changes of its own: read
+[AGENTS-fork.md](AGENTS-fork.md) before changing or merging anything.
+
 ## Subsystem design and review
 
 Before changing a documented subsystem, read its

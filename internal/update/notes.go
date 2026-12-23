@@ -148,7 +148,7 @@ func siteNotes(ctx context.Context, q url.Values, lang string) ([]Note, error) {
 // to the release's own notes. A var for tests.
 var notesPages = 6
 
-// githubNotes is askNotes' list for q from kargnas/magpie-releases' release
+// githubNotes is askNotes' list for q from yetone/magpie-releases' release
 // list on GitHub's API, newest first: the releases up to q's upto, after
 // its after, at most its limit. A page that fails after the first ends
 // the list with what was read.

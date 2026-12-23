@@ -3065,6 +3065,13 @@ whole, the run never heard the sub-agent finished, and the main agent
 waited for it (stones_2026 on Discord). A notification after a reply is a
 turn of its own and is told as it is.
 
+Claude Code's word that Ultracode was switched on or off ("Ultracode is
+on: …", "Ultracode is off — …") goes the same way. Switched right after
+a tool the user interrupted, Claude Code 2.1.357 sends it as a
+`{role: "system"}` message after the call's result and the user's next
+words; `taskOrAgentMsg` matches its line, so the run's model hears of the
+switch with the result (`TestClaudeUltracodeSwitchGoesOnWithTheResults`).
+
 A skill's body is not the user's either. Claude Code sends a loaded
 skill's SKILL.md as a text block after the Skill call's result, starting
 "Base directory for this skill: ", and `desktopNote` counts that as an

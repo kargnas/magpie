@@ -4,7 +4,7 @@
 
 - 운영 브랜치: main
 - 받는 대상: upstream/main
-- 마지막으로 합친 원본: `a1fa986c3dce1bdc6e3788fcdca6fc32e756238c` (v0.1.6577)
+- 마지막으로 합친 원본: `ff139f23764de5faf849e6e5683565db0267323f` (v0.1.7198)
 - PR 머지 방식: merge commit
 - push 담당: 작업 브랜치 하나는 한 작업이 커밋부터 머지까지 맡습니다.
 

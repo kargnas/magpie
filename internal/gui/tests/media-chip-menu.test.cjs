@@ -15,6 +15,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
+const { expectStatus } = require("./reader.cjs");
 
 const assets = path.resolve(__dirname, "../assets");
 const { I18N } = require("./strings.cjs").strings();
@@ -76,7 +77,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         page.on("pageerror", (e) => errors.push(e.message));
         const copies = [], tests = [];
         await page.route("**/*", serve(lang, copies, tests));
-        const TEST = say(lang, "Test this model"), COPY = say(lang, "Copy model ID");
+        const TEST = say(lang, "Test this model"), COPY = say(lang, "Copy model ID"), GROUP = say(lang, "Add to routing group…");
         const menu = page.locator(".pop.row-menu");
         const chip = (id) => page.locator(".editor .mchip", { hasText: id }).first();
         const until = async (f) => { for (let i = 0; i < 60 && !f(); i++) await page.waitForTimeout(50); };
@@ -90,14 +91,14 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await rclick(chip(id));
           await menu.waitFor();
           const names = await menu.getByRole("menuitem").allTextContents();
-          assert.deepEqual(names, tests_ ? [TEST, COPY] : [COPY], `${id}: ${names}`);
+          // an image model joins a routing group as a chat model does
+          assert.deepEqual(names, [...(tests_ ? [TEST] : []), COPY, ...(id === "gpt-image-1" ? [GROUP] : [])], `${id}: ${names}`);
           const n = copies.length;
           await menu.getByRole("menuitem", { name: COPY, exact: true }).click();
           await until(() => copies.length > n);
           await menu.waitFor({ state: "detached" });
           assert.equal(copies.at(-1), id, "the bare id");
-          await page.waitForFunction((s) => document.querySelector("#status").textContent === s, say(lang, "Model ID {model} copied").replace("{model}", id)).catch(() => {});
-          assert.equal(await page.locator("#status").textContent(), say(lang, "Model ID {model} copied").replace("{model}", id));
+          await expectStatus(page, say(lang, "Model ID {model} copied").replace("{model}", id));
         }
         assert.equal(await ticked(), on, "copying ticks nothing");
         assert.equal(tests.length, 0, "copying tests nothing");

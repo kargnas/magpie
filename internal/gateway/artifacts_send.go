@@ -221,8 +221,8 @@ var sends = struct {
 	sync.Mutex
 	busy   map[string]bool
 	queue  map[string][]sendJob
-	cancel map[string]context.CancelFunc // by artifact\x00thread
-}{busy: map[string]bool{}, queue: map[string][]sendJob{}, cancel: map[string]context.CancelFunc{}}
+	cancel map[string]context.CancelCauseFunc // by artifact\x00thread
+}{busy: map[string]bool{}, queue: map[string][]sendJob{}, cancel: map[string]context.CancelCauseFunc{}}
 
 // sendJob is a thread waiting for its run, and the agent it goes to.
 type sendJob struct{ thread, agent string }
@@ -253,13 +253,19 @@ func (s *Server) sendThread(a *artifact.Artifact, tid, ag string) error {
 	if start {
 		state = "working"
 	}
-	if err := artifact.SetRun(a.ID, tid, &artifact.Run{Agent: ag, State: state, At: time.Now().UTC()}); err != nil {
-		return err
+	err := artifact.SetRun(a.ID, tid, &artifact.Run{Agent: ag, State: state, At: time.Now().UTC()})
+	if err != nil {
+		// the thread is gone, or can't be written: it isn't run, and the
+		// queue it began still goes, for the next and for those that came
+		// behind it
+		sends.Lock()
+		sends.queue[a.ID] = slices.DeleteFunc(sends.queue[a.ID], func(q sendJob) bool { return q.thread == tid })
+		sends.Unlock()
 	}
 	if start {
-		go s.sendQueue(a.ID)
+		artifactWork.Go("an agent on "+a.ID, func() { s.sendQueue(a.ID) })
 	}
-	return nil
+	return err
 }
 
 // stopThread stops thread tid's run, or takes it off the queue.
@@ -276,7 +282,7 @@ func (s *Server) stopThread(id, tid string) error {
 	cancel := sends.cancel[id+"\x00"+tid]
 	sends.Unlock()
 	if cancel != nil {
-		cancel()
+		cancel(nil)
 	}
 	return nil
 }
@@ -293,11 +299,11 @@ func (s *Server) sendQueue(id string) {
 		}
 		tid, ag := q[0].thread, q[0].agent
 		sends.queue[id] = q[1:]
-		ctx, cancel := context.WithTimeout(context.Background(), sendFor)
+		ctx, cancel := context.WithCancelCause(context.Background())
 		sends.cancel[id+"\x00"+tid] = cancel
 		sends.Unlock()
 		s.sendOne(ctx, id, tid, ag)
-		cancel()
+		cancel(nil)
 		sends.Lock()
 		delete(sends.cancel, id+"\x00"+tid)
 		sends.Unlock()
@@ -306,6 +312,8 @@ func (s *Server) sendQueue(id string) {
 
 // sendOne runs agent ag on thread tid, and posts its answer there.
 func (s *Server) sendOne(ctx context.Context, id, tid, ag string) {
+	ctx, cancel := context.WithTimeout(ctx, sendFor)
+	defer cancel()
 	a, err := artifact.Get(id)
 	if err != nil {
 		return
@@ -317,6 +325,7 @@ func (s *Server) sendOne(ctx context.Context, id, tid, ag string) {
 	run := &artifact.Run{Agent: ag, State: "working", At: time.Now().UTC()}
 	artifact.SetRun(id, tid, run)
 	before := a.Latest().N
+	looked := endWhenGone(ctx, cancel, threadGone(id, tid))
 	answer, err := sendAgent(ctx, a, t, ag)
 	after := before
 	if b, gerr := artifact.Get(id); gerr == nil {
@@ -326,10 +335,22 @@ func (s *Server) sendOne(ctx context.Context, id, tid, ag string) {
 	if after > before {
 		run.Version = after
 	}
+	ended := ctx.Err()
+	why := context.Cause(ctx)
+	cancel()
+	<-looked
 	switch {
-	case errors.Is(ctx.Err(), context.Canceled):
-		artifact.SetRun(id, tid, nil)
+	case errors.Is(ended, context.Canceled) && errors.Is(why, context.Canceled):
+		// stopped: it shows no run, but one that had published keeps its
+		// version, which the thread is on (artifact.ListThreads)
+		if run.Version == 0 {
+			run = nil
+		}
+		artifact.SetRun(id, tid, run)
 		return
+	case err != nil && errors.Is(ended, context.Canceled):
+		// this magpie is quitting
+		run.State, run.Error = "failed", why.Error()
 	case err != nil:
 		run.State, run.Error = "failed", oneLineErr(err)
 	}
@@ -340,6 +361,57 @@ func (s *Server) sendOne(ctx context.Context, id, tid, ag string) {
 		artifact.Reply(id, tid, "agent:"+ag, ag, answer, false)
 	}
 	artifact.SetRun(id, tid, run)
+}
+
+// goneLook is how often a run looks whether what it is for is still there.
+var goneLook = 2 * time.Second
+
+// endWhenGone ends a run once what it is for was deleted, however that was:
+// here, by an agent's tool, or by another magpie. It went on for as long as
+// it liked, on the user's plan, for an answer nobody could get. What it
+// returns is closed once it looks no more, after ctx has ended.
+func endWhenGone(ctx context.Context, end func(), gone func() bool) <-chan struct{} {
+	over := make(chan struct{})
+	go func() {
+		defer close(over)
+		t := time.NewTicker(goneLook)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if gone() {
+					end()
+					return
+				}
+			}
+		}
+	}()
+	return over
+}
+
+// pageGone is whether artifact id was deleted; one that can't be read is
+// there for all it says.
+func pageGone(id string) bool {
+	_, err := artifact.Get(id)
+	return errors.Is(err, artifact.ErrNotFound)
+}
+
+// threadGone is whether thread tid was, or its page. It reads the threads
+// again only once they were written.
+func threadGone(id, tid string) func() bool {
+	seen := ""
+	return func() bool {
+		stamp := artifact.CommentsStamp(id)
+		if stamp != "" && stamp == seen {
+			return false
+		}
+		seen = stamp
+		_, err := artifact.GetThread(id, tid)
+		var ce *artifact.CommentError
+		return errors.Is(err, artifact.ErrNotFound) || errors.As(err, &ce) && ce.Code == "not_found"
+	}
 }
 
 func oneLineErr(err error) string {
@@ -764,7 +836,7 @@ func opencodeText(out []byte) string {
 
 // runError is why a run gave no answer, as the comment shows it: the
 // last line the agent wrote that says something, its error when it
-// couldn't be started, else that it quit before answering (quitEarly,
+// couldn't be started, else that it quit before answering (errQuitEarly,
 // which the viewer has in every language). What it wrote is in magpie's
 // log, whole: an Electron app started in its place writes only Chromium's
 // log as it quits ("Unable to create cache", czr on Discord), which is no
@@ -784,12 +856,11 @@ func runError(err error, errb, out []byte) error {
 	case err != nil && !errors.As(err, &ee):
 		return err
 	}
-	return errors.New(quitEarly)
+	return errQuitEarly
 }
 
-// quitEarly is runError's reason for a run that wrote nothing readable.
-// shell.js has it in every language.
-const quitEarly = "It quit before answering."
+// errQuitEarly is runError's for a run that wrote nothing readable.
+var errQuitEarly = errors.New(artifact.QuitEarly)
 
 // chromiumLog is a line of Chromium's own log, which an Electron app
 // writes as it starts and quits: [1207/011500.123:ERROR:disk_cache.cc(293)]

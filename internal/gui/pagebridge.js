@@ -25,6 +25,14 @@
 //                                 in it (call it from the handler).
 //                                 An older magpie has none, so test
 //                                 for it first
+//   await magpie.open(url)        opens an external http(s) address in
+//                                 the browser (the frame's sandbox has
+//                                 no popups), and answers { ok: true }.
+//                                 Only while the page is seen, on the
+//                                 reader's click or key in it, one at a
+//                                 time; plain clicks on external
+//                                 <a target="_blank"> links call it for
+//                                 the page
 //   await magpie.image.copy(png)  puts a PNG (a Blob, as a canvas's
 //                                 toBlob makes it) on the clipboard
 //   await magpie.image.save(png, name)
@@ -60,6 +68,11 @@
 //                                 10 minutes is let go, and loads again
 //                                 when next opened, unless package.json
 //                                 says magpie.page.keepAlive
+//   magpie.busy(on)              says the page is at work (the chat page
+//                                 while it answers): while it is, the
+//                                 window keeps its frame, and on its other
+//                                 pages shows a pill in the header that
+//                                 takes the reader back to it
 //
 // A panel (magpie.panels) is as tall as what it draws: the window is told
 // its height as it changes.
@@ -224,7 +237,11 @@
     },
     read: (name, params) => call("read", { name, params }),
     openPlugin: (name) => call("plugin.open", { name }),
+    open: (url) => call("url.open", { url }),
     copy: (text) => call("text.copy", { text }),
+    // nothing answers: an older magpie, which has no pill, says it has no
+    // such call to an id no one waits on
+    busy: (on) => parent.postMessage({ magpie: 1, method: "busy", params: { busy: !!on } }, "*"),
     image: {
       copy: (png) => call("image.copy", { png }),
       save: (png, name) => call("image.save", { png, name }),
@@ -255,6 +272,18 @@
     }).observe(document.documentElement);
     size();
   };
+  // An external <a target="_blank"> in a sandboxed frame is dropped by the
+  // browser (sandbox="allow-scripts" has no allow-popups); hand plain
+  // left-clicks on http(s) links to the window's url.open bridge.
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target?.closest?.("a[href]");
+    if (!a || String(a.target || "").toLowerCase() !== "_blank") return;
+    const raw = (a.getAttribute("href") || "").trim();
+    if (!/^https?:\/\//i.test(raw)) return;
+    e.preventDefault();
+    api.open(a.href).catch(() => {});
+  });
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", watch); else watch();
   // magpie's look for what the page leaves unstyled: its font, colours,
   // headings, buttons, fields and tables, so a page with no stylesheet of

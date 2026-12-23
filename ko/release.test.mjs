@@ -64,5 +64,19 @@ test("a release names main's tip after the yetone/magpie version it holds", (t) 
   commit("work", "a fix of ours");
   git("work", "push", "-q", "origin", "main");
   assert.equal(run("--push").code, 0);
-  assert.equal(released(), `v0.1.10-ko.1 ${first}\nv0.1.10-ko.2 ${git("work", "rev-parse", "HEAD")}`);
+  const both = `v0.1.10-ko.1 ${first}\nv0.1.10-ko.2 ${git("work", "rev-parse", "HEAD")}`;
+  assert.equal(released(), both);
+
+  git("yetone", "tag", "v0.1.12", "v0.1.10^{commit}");
+  assert.match(run("--push").out, /^v0\.1\.10-ko\.2 is HEAD already/, "a later name for a commit HEAD holds is no new release");
+  git("yetone", "tag", "-d", "v0.1.12");
+  assert.equal(released(), both);
+
+  git("origin", "tag", "v0.1.11-ko.1", first);
+  commit("work", "another fix of ours");
+  git("work", "push", "-q", "origin", "main");
+  const passed = run("--push");
+  assert.equal(passed.code, 1);
+  assert.match(passed.out, /^v0\.1\.11-ko\.1 is newer than v0\.1\.10-ko\.3/);
+  assert.equal(released(), `${both}\nv0.1.11-ko.1 ${first}`, "a tag below the newest release is never published");
 });

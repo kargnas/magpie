@@ -28,16 +28,22 @@ if (git("status", "--porcelain", "--untracked-files=no")) stop(1, "the working t
 const head = git("rev-parse", "HEAD");
 if (git("ls-remote", "origin", "refs/heads/main").split("\t")[0] !== head) stop(1, "HEAD is not the tip of origin's main: merge and pull first");
 
+const released = tags("origin", "v*-ko.*");
+for (const [name, commit] of released) if (commit === head) stop(0, `${name} is HEAD already: nothing to release`);
+
+const byVersion = (a, b) => a.localeCompare(b, "en", { numeric: true });
 const history = new Set(git("rev-list", "HEAD").split("\n"));
-const [base] = [...tags("https://github.com/yetone/magpie", "v*")]
+const base = [...tags("https://github.com/yetone/magpie", "v*")]
   .filter(([name, commit]) => /^v\d+\.\d+\.\d+$/.test(name) && history.has(commit))
   .map(([name]) => name)
-  .sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
+  .sort(byVersion)
+  .at(-1);
 if (!base) stop(1, "HEAD holds no yetone/magpie version");
 
-const released = tags("origin", `${base}-ko.*`);
-for (const [name, commit] of released) if (commit === head) stop(0, `${name} is HEAD already: nothing to release`);
-const tag = `${base}-ko.${Math.max(0, ...[...released.keys()].map((name) => Number(name.split("-ko.")[1]))) + 1}`;
+const names = [...released.keys()].sort(byVersion);
+const last = names.findLast((name) => name.startsWith(`${base}-ko.`));
+const tag = `${base}-ko.${last ? Number(last.split("-ko.")[1]) + 1 : 1}`;
+if (names.length && byVersion(names.at(-1), tag) > 0) stop(1, `${names.at(-1)} is newer than ${tag}, which would never be published`);
 
 const guard = spawnSync("go", ["test", "-count=1", "-tags", "nogui", "-run", "Edition", "./internal/update", "./internal/plugin"], { cwd: root, stdio: "inherit" });
 if (guard.status !== 0) stop(1, "installed apps would lose their updates: fix the tests above first");

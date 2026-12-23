@@ -199,15 +199,28 @@ func TestEditionVersions(t *testing.T) {
 			t.Errorf("%s is not an update of %s", b, a)
 		}
 	}
+	app, err := os.ReadFile("../gui/assets/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`if \(/(\S+)/\.test\(s\.version`).FindSubmatch(app)
+	if m == nil {
+		t.Fatal("app.js doesn't look at the version before Settings' What's new")
+	}
+	hasNotes := regexp.MustCompile(string(m[1]))
 	for v, want := range map[string]bool{
+		"0.1.6465":                       true,
 		"0.1.6465-ko.1":                  true,
-		"v0.1.6465-ko.1":                 true,
+		"v0.1.6465-ko.12":                true,
 		"0.1.6465-ko.1-3-g0bcb2cc":       false,
 		"0.1.6465-ko.1-3-g0bcb2cc-dirty": false,
 		"0.1.6465-ko.1-dirty":            false,
 	} {
 		if Released(v) != want {
 			t.Errorf("Released(%q) = %v", v, !want)
+		}
+		if hasNotes.MatchString(v) != want {
+			t.Errorf("Settings has What's new for %q: %v", v, !want)
 		}
 	}
 }

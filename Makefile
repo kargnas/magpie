@@ -175,7 +175,7 @@ release-cli: assets-pack conpty-pair
 # magpie.com is written again whenever its bytes differ, and with the
 # commit in them every release wrote a new one though the launcher was the
 # same (TestLauncherSameAtEveryCommit).
-WINVER = $(shell echo $(VERSION) | sed -E 's/^v//; s/[^0-9.].*//')
+WINVER = $(shell echo $(VERSION) | sed -E 's/^v//; s/-ko//; s/[^0-9.].*//')
 release-windows: assets-pack conpty-pair
 	@mkdir -p dist
 	@go run github.com/tc-hib/go-winres@v0.3.3 make --in build/windows/winres.json --arch amd64,arm64 --out rsrc \

@@ -36,9 +36,9 @@
 ### 버전 번호
 
 - 목적: 버전은 `<원본 버전>-ko.<k>`입니다(예: `0.1.6465-ko.1`). 설치된 앱이 이 순서로 새 버전을 알아보므로 형식을 바꾸지 않습니다.
-- 구현: 버전 비교에서 `0.1.6465-ko.1`은 `0.1.6465`보다 앞섭니다. 그래서 원본의 버전과 비교하는 `internal/plugin/needs.go`는 `update.UpstreamVersion`(`internal/update/edition.go`)을 거칩니다. 릴리스 태그가 `main`의 커밋에 붙으므로 그 뒤 커밋의 소스 빌드는 `0.1.6465-ko.1-3-g0bcb2cc`가 됩니다. `internal/update/update.go`의 `describe`가 이것도 소스 빌드로 보아 스스로 업데이트하지 않게 합니다.
-- 원본 이슈·PR 검색(2026-12-23): `version suffix pre-release`와 `git describe version update`는 0건입니다. `plugin needs magpie`로 나온 #6730은 원본의 버전끼리 비교하는 이야기입니다.
-- 확인: `go test -tags nogui -run Edition ./internal/update ./internal/plugin`이 통과합니다.
+- 구현: 버전을 비교하면 `0.1.6465-ko.1`은 `0.1.6465`보다 낮은 버전입니다. 그래서 원본의 버전과 비교하는 `internal/plugin/needs.go`는 `update.UpstreamVersion`(`internal/update/edition.go`)을 거칩니다. 릴리스 태그가 `main`의 커밋에 붙으므로 그 뒤 커밋의 소스 빌드는 `0.1.6465-ko.1-3-g0bcb2cc`가 됩니다. `internal/update/update.go`의 `describe`가 이것도 소스 빌드로 보아 스스로 업데이트하지 않게 합니다. `Makefile`의 `WINVER`는 Windows 실행 파일의 버전을 `0.1.6465.1`로 적습니다. `-ko.<k>`가 빠지면 Windows가 `ko.2`를 `ko.1`과 같은 버전으로 보아 새 파일을 지웁니다. `internal/gui/assets/app.js`는 설정의 "새 소식" 두 줄을 이 형식의 버전에서도 보여 줍니다. 원본이 app.js의 크기 한도를 0바이트까지 맞춰 두는 일이 잦으므로, 이 줄은 원본보다 길어지면 안 됩니다.
+- 원본 이슈·PR 검색(2026-12-23): `version suffix pre-release`, `"git describe" version`, `WINVER`로 찾은 것은 다른 내용입니다. `plugin needs magpie`로 나온 #6730은 원본의 버전끼리 비교하는 이야기입니다.
+- 확인: `go test -tags nogui -run Edition ./internal/update ./internal/plugin`이 통과하고, `make -n release-windows VERSION=0.1.6465-ko.2 | grep -Fq -- '--file-version "0.1.6465.2"'`가 성공합니다.
 
 ### WebView2 안내의 한국어
 

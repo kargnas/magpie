@@ -8,6 +8,7 @@ import (
 
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/gateway"
+	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
 )
 
@@ -253,5 +254,47 @@ func TestPortKeepsWhatAnAgentHadBefore(t *testing.T) {
 	tok, _ := edit.GetJSON(path, "env.ANTHROPIC_AUTH_TOKEN")
 	if u != "https://relay.example" || tok != "own-token" {
 		t.Fatalf("switched off, Claude Code got %q %q back, not its own", u, tok)
+	}
+}
+
+// Moved with a model added that no Sync has told Claude Code of yet, the
+// list of what each model can do (CLAUDE_CODE_MODEL_CAPABILITIES) is still
+// magpie's: with the record of the list from before the move, it read as
+// the user's, and a model added later was never told, so Claude Code on a
+// gateway turned Ultracode down for it.
+func TestPortMoveKeepsClaudeCapabilities(t *testing.T) {
+	t.Setenv("MAGPIE_ADDR", "")
+	home := syncHome(t)
+	managed := claudeManaged
+	claudeManaged = func() string { return filepath.Join(home, "managed-settings.json") }
+	t.Cleanup(func() { claudeManaged = managed })
+	add := func(id string) {
+		t.Helper()
+		if err := provider.Save(provider.Provider{ID: id, Name: id, Chat: "http://127.0.0.1:1/v1", Key: "k", Models: []string{"a"}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := provider.SetModelEfforts(id+"/a", []string{"high", "xhigh"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("v")
+	path := filepath.Join(home, ".claude", "settings.json")
+	writeFile(t, path, `{}`)
+	setPort(t, 3591)
+	if err := claude(home).Apply("model", "v/a"); err != nil {
+		t.Fatal(err)
+	}
+	on := OnGateway()
+	add("w")
+	setPort(t, 3592)
+	if _, err := Rewire(on); err != nil {
+		t.Fatal(err)
+	}
+	add("x")
+	if err := claude(home).Sync(); err != nil {
+		t.Fatal(err)
+	}
+	if caps, _ := edit.GetJSON(path, "env."+claudeCapsEnv); !strings.Contains(caps, "x/a=effort,xhigh_effort") {
+		t.Fatalf("a model added after the move isn't told: %q", caps)
 	}
 }

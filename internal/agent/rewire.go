@@ -120,10 +120,12 @@ func setAgain(as []*Agent) (moved []string, errs []error) {
 		// for switching it off to put back
 		was := stashLoad()
 		e := reset(a)
-		// the address magpie wrote follows it (wiredAt), and the key it
-		// sealed where it can't be read back (sealedKey)
+		// the address magpie wrote follows it (wiredAt), the key it sealed
+		// where it can't be read back (sealedKey), and the capabilities it
+		// told Claude Code in this set (capsWrote), which would read as the
+		// user's own beside the record from before it
 		for k, v := range stashLoad() {
-			if strings.HasSuffix(k, wiredAt) || strings.HasSuffix(k, sealedKey) {
+			if strings.HasSuffix(k, wiredAt) || strings.HasSuffix(k, sealedKey) || strings.HasSuffix(k, capsWrote) {
 				was[k] = v
 			}
 		}
@@ -169,6 +171,11 @@ func reset(a *Agent) error {
 // wiredAt ends a stash key holding the gateway address magpie last wrote
 // into an agent's config, which a move of the gateway updates.
 const wiredAt = ".wired_at"
+
+// capsWrote ends the stash key holding the capabilities magpie last told
+// Claude Code (claudeCapsEnv, "claude.capabilities"), which the set of a
+// move writes anew when a model was added since the last Sync.
+const capsWrote = ".capabilities"
 
 // stashPut writes the stash as m has it.
 func stashPut(m map[string]string) {

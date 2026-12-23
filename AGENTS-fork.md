@@ -55,7 +55,7 @@
   - `internal/agent/rewire.go`의 `setAgain`이 게이트웨이 주소가 바뀔 때 `capsRecord`로 끝나는 기록도 새 값으로 남깁니다. 이전 값으로 되돌리면 magpie가 쓴 `CLAUDE_CODE_MODEL_CAPABILITIES`가 사용자의 값으로 읽혀서, 그 뒤에 추가한 모델이 목록에 들어가지 않습니다.
   - `internal/gateway/claude_subscription.go`의 `taskOrAgentMsg`가 `ultracodeSwitched`도 찾습니다. 도구를 중단한 직후에 Ultracode를 켜거나 끄면 Claude Code가 보내는 안내문을, Claude 구독으로 도는 실행에 전합니다.
 - 테스트: `internal/agent/ultracode_test.go`와 `internal/gateway/ultracode_test.go`입니다. 원본의 `TestT3CodeEfforts`(`internal/agent/t3code_test.go`)는 모르는 항목을 만나면 실패하므로, 스위치를 지나치는 한 줄만 넣었습니다.
-- 원본 이슈·PR 검색(2026-12-24): `ultracode`, `"T3 Code" ultracode`, `CLAUDE_CODE_MODEL_CAPABILITIES`로 찾았습니다. #4601(T3 Code에서 magpie의 모델에 Ultracode가 없음)이 열려 있습니다. 12월 23일에 댓글로 올라온 패치는 Claude 이름의 모델에만 Reasoning 선택지로 넣으므로 `group/…` 모델은 다루지 않습니다. 원본이 #4601을 고치면 스위치가 두 번 생기지 않는지 확인하고 `t3Ultracode`를 뺍니다. 나머지 두 곳을 다룬 이슈나 PR은 없습니다.
+- 원본 이슈·PR 검색(2026-12-24): `ultracode`, `"T3 Code" ultracode`, `CLAUDE_CODE_MODEL_CAPABILITIES`로 찾았습니다. #4601(T3 Code에서 magpie의 모델에 Ultracode가 없음)이 열려 있습니다. 12월 23일에 댓글로 올라온 패치는 Claude 이름의 모델에만 Reasoning 선택지로 넣으므로 `group/…` 모델은 다루지 않습니다. 원본이 #4601을 고치면 스위치가 두 번 생기지 않는지 확인하고 `t3Ultracode`를 뺍니다. 나머지 두 곳은 다룬 이슈나 PR이 없어서, 원본에 [#11283](https://github.com/yetone/magpie/issues/11283)으로 알렸습니다(2026-12-24). 원본 `main` 위에 세 곳의 수정만 얹은 브랜치 `fix/ultracode-upstream`을 그 이슈에 링크했습니다. 같은 정규식(`taskOrAgentMsg`)을 다루는 #11278도 열려 있습니다. 원본이 #11283의 수정을 넣으면 그 부분을 이 저장소에서 뺍니다.
 - 확인: `go test -tags nogui -run 'TestT3CodeUltracodeSwitch|TestPortMoveKeepsClaudeCapabilities|TestT3CodeEfforts' ./internal/agent`와 `go test -tags nogui -run TestClaudeUltracodeSwitchGoesOnWithTheResults ./internal/gateway`가 통과합니다.
 
 ### 릴리스 도구와 저장소 첫 화면

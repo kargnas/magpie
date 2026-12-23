@@ -4,8 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Names main's tip v<yetone/magpie version>-ko.<k>. kargnas/magpie-releases
-// builds and publishes a tag by itself soon after it is pushed, and every
-// installed app then updates to it, so only --push pushes it.
+// builds and publishes a tag by itself soon after it is pushed, and installed
+// apps then update to it, so only --push pushes it.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const stop = (code, msg) => {
@@ -46,6 +46,7 @@ const tag = `${base}-ko.${last ? Number(last.split("-ko.")[1]) + 1 : 1}`;
 if (names.length && byVersion(names.at(-1), tag) > 0) stop(1, `${names.at(-1)} is newer than ${tag}, which would never be published`);
 
 const guard = spawnSync("go", ["test", "-count=1", "-tags", "nogui", "-run", "Edition", "./internal/update", "./internal/plugin"], { cwd: root, stdio: "inherit" });
+if (guard.error) stop(1, `the Edition tests didn't run: ${guard.error.message}`);
 if (guard.status !== 0) stop(1, "installed apps would lose their updates: fix the tests above first");
 
 if (!args.length) stop(0, `${tag} is ready for ${head.slice(0, 12)}. This publishes it: node ko/release.mjs --push`);

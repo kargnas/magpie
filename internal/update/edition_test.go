@@ -130,7 +130,7 @@ func TestEditionAppIdentifier(t *testing.T) {
 // yetone/magpie may name its releases or its app in a file it adds or
 // splits, where no line of this edition's is there to conflict.
 func TestEditionIsNamedEverywhere(t *testing.T) {
-	theirs := regexp.MustCompile(`yetone/magpie-releases|com\.yetone\.magpie`)
+	theirs := regexp.MustCompile(`yetone/magpie-releases|"yetone/magpie"|yetone/magpie/(channels|contents|raw)|com\.yetone\.magpie`)
 	kept := map[string]bool{
 		"internal/autostart/autostart_darwin.go": true, // the login item users have
 		"internal/daemon/launchd.go":             true, // and the service

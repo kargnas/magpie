@@ -180,6 +180,11 @@
   // 12-09; settings.NoGroupTokens), marked here as the savings are, since
   // sync is where each settings read lands
   if (window.bootPrefs?.noGroupTokens) document.documentElement.dataset.groupTokens = "off";
+  // and the names on Routing and Routing groups left plain words by
+  // Settings › General › Advanced › Names open their settings (chen on
+  // Discord, 12-15; settings.NoNameLinks): marked here, which runs from
+  // the start, as client.js's page is drawn only once it is first shown
+  if (window.bootPrefs?.noNameLinks) document.documentElement.dataset.nameLinks = "off";
   // drawnIn: the currency every place was last drawn in
   let drawnIn = "";
   function draw() {
@@ -217,7 +222,12 @@
   // a faint × at the card's top right, there while the pointer is over it
   // or focus is in it, and always on a touch screen (routing.css): it
   // hides the small cards alone, the Routing groups page's panel kept
-  // (chen, 12-05), and the status line says where they come back
+  // (chen, 12-05), and the status line says where they come back. Said
+  // with the card gone, not once the setting is written: that waited
+  // seconds (chen, 12-18); a write that fails brings the card back and
+  // says why over it. The setting is marked in state.settings at once, so
+  // a state read or a tick's sync() while the write is out (it keeps
+  // state.settings while a write overlaps) doesn't draw the card again
   function closer(box) {
     const x = el("button", "icon sv-x");
     x.type = "button";
@@ -226,19 +236,23 @@
     x.append(svg(CROSS, 12));
     x.onclick = async (e) => {
       e.stopPropagation();
+      const was = state.settings?.noSavingsCard;
       box.hidden = true;
+      state.settings = { ...state.settings, noSavingsCard: true };
       window.fit?.();
+      status(t("Card hidden; Routing savings in Settings › General brings it back"), "ok", 6000);
       try {
         prefs = await writingPrefs(api("settings/savings", { card: false }));
         state.settings = prefs;
       } catch (err) {
+        state.settings = { ...state.settings, noSavingsCard: was };
         box.hidden = false;
         window.fit?.();
         statusTErr(err);
+        sync();
         return;
       }
       sync();
-      status(t("Card hidden; Routing savings in Settings › General brings it back"), "ok", 6000);
     };
     return x;
   }
@@ -248,22 +262,28 @@
   // small cards kept (chen, 12-06), and the status line says where it
   // comes back, as the ×'s does. Only on the open panel's row: folded,
   // the row is the sum and the chevron, and Hide comes and goes with the
-  // periods and Share as the panel folds (chen, 12-06)
+  // periods and Share as the panel folds (chen, 12-06). Said with the
+  // panel gone, and marked in state.settings at once, as the ×'s is
+  // (chen, 12-18)
   function hider() {
     const b = el("button", "text sv-hide", t("Hide"));
     b.type = "button";
     b.onclick = async () => {
+      const was = state.settings?.noSavingsPanel;
       hero.hidden = true;
+      state.settings = { ...state.settings, noSavingsPanel: true };
+      status(t("Panel hidden; Routing savings in Settings › General brings it back"), "ok", 6000);
       try {
         prefs = await writingPrefs(api("settings/savings", { panel: false }));
         state.settings = prefs;
       } catch (err) {
+        state.settings = { ...state.settings, noSavingsPanel: was };
         drawHero();
         statusTErr(err);
+        sync();
         return;
       }
       sync();
-      status(t("Panel hidden; Routing savings in Settings › General brings it back"), "ok", 6000);
     };
     return b;
   }
@@ -700,6 +720,11 @@
     const s = typeof applyPrefs === "function" && applyPrefs.painted ? state.settings : null;
     if (s?.noGroupTokens) document.documentElement.dataset.groupTokens = "off";
     else if (s) delete document.documentElement.dataset.groupTokens;
+    if (s && !!s.noNameLinks !== (document.documentElement.dataset.nameLinks === "off")) {
+      if (s.noNameLinks) document.documentElement.dataset.nameLinks = "off";
+      else delete document.documentElement.dataset.nameLinks;
+      window.routingNameLinks?.();
+    }
     if (!s || (!!s.noSavings === off() && !!s.noSavingsCard === cardOff() && !!s.noSavingsPanel === panelOff() && !!s.noGroupSavings === groupsOff())) {
       // the currency moved since (a rate read after the first draw)
       if (drawnIn && drawnIn !== sumIn()) draw();

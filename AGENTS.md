@@ -1,5 +1,8 @@
 # Notes for coding agents
 
+This is kargnas/magpie, yetone/magpie with a few changes of its own: read
+[AGENTS-fork.md](AGENTS-fork.md) before changing or merging anything.
+
 ## Subsystem design and review
 
 Before changing a documented subsystem, read its
@@ -10,6 +13,12 @@ semantic change description, and review rules.
 ## Code standards
 
 Write and review changes against the [code standards](docs/code-standards.md).
+
+## Translations
+
+Before adding or changing a string the user sees, read
+[translating](docs/translating.md): where each language's words live,
+what checks them, and the Korean glossary.
 
 ## Community PRs
 

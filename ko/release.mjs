@@ -1,62 +1,54 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { injected, root } from "./lib.mjs";
+import { fileURLToPath } from "node:url";
 
-// release tags HEAD's Korean build of yetone/magpie <version>: a commit on
-// top of HEAD whose dictionaries carry their ko blocks, tagged
-// v<version>-ko.<k> and pushed to origin, where kargnas/magpie-releases'
-// release workflow finds and builds it. main never holds the ko blocks, so
-// upstream's daily edits of i18n.js merge without conflict.
-const usage = "usage: node ko/release.mjs <yetone/magpie version, e.g. 0.1.6059> [--no-push]";
+// Names main's tip v<yetone/magpie version>-ko.<k>. kargnas/magpie-releases
+// builds and publishes a tag by itself soon after it is pushed, and installed
+// apps then update to it, so only --push pushes it.
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
-const version = args.find((a) => !a.startsWith("--"));
-const push = !args.includes("--no-push");
-if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
-  console.error(usage);
-  process.exit(2);
-}
+const stop = (code, msg) => {
+  (code ? console.error : console.log)(msg);
+  process.exit(code);
+};
+if (args.some((a) => a !== "--push")) stop(2, "usage: node ko/release.mjs [--push]");
 
-const git = (argv, opts = {}) => execFileSync("git", argv, { cwd: root, encoding: "utf8", ...opts }).trim();
-const fail = (msg) => {
-  console.error(msg);
-  process.exit(1);
+const git = (...argv) => execFileSync("git", argv, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 }).trim();
+const tags = (remote, pattern) => {
+  const commits = new Map();
+  for (const line of git("ls-remote", "--tags", remote, pattern).split("\n")) {
+    const [commit, ref] = line.split("\t");
+    if (ref) commits.set(ref.replace(/^refs\/tags\/|\^\{\}$/g, ""), commit);
+  }
+  return commits;
 };
 
-if (git(["status", "--porcelain", "--untracked-files=no"])) fail("the working tree has changes: commit them first, the release is built from HEAD");
-const upstream = `v${version}`;
-if (spawnSync("git", ["merge-base", "--is-ancestor", `refs/tags/${upstream}^{commit}`, "HEAD"], { cwd: root, stdio: "ignore" }).status !== 0) {
-  fail(`HEAD doesn't hold yetone/magpie ${upstream}: fetch its tags (git fetch upstream --tags) and merge it first`);
-}
+if (git("status", "--porcelain", "--untracked-files=no")) stop(1, "the working tree has changes: commit them first");
+const head = git("rev-parse", "HEAD");
+if (git("ls-remote", "origin", "refs/heads/main").split("\t")[0] !== head) stop(1, "HEAD is not the tip of origin's main: merge and pull first");
 
-const taken = git(["ls-remote", "--tags", "origin", `refs/tags/${upstream}-ko.*`])
-  .split("\n").map((l) => l.match(/-ko\.(\d+)$/)?.[1]).filter(Boolean).map(Number);
-const tag = `${upstream}-ko.${Math.max(0, ...taken) + 1}`;
+const released = tags("origin", "v*-ko.*");
+for (const [name, commit] of released) if (commit === head) stop(0, `${name} is HEAD already: nothing to release`);
 
-let files;
-try {
-  files = injected();
-} catch (e) {
-  fail(e.message);
-}
-const index = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "magpie-ko-")), "index");
-const env = { ...process.env, GIT_INDEX_FILE: index };
-git(["read-tree", "HEAD"], { env });
-const entries = files.map((f) => {
-  const [mode] = git(["ls-tree", "HEAD", "--", f.rel]).split(/\s/);
-  const blob = git(["hash-object", "-w", "--stdin"], { input: f.content });
-  return `${mode} ${blob}\t${f.rel}\n`;
-}).join("");
-git(["update-index", "--index-info"], { env, input: entries });
-const tree = git(["write-tree"], { env });
-fs.rmSync(path.dirname(index), { recursive: true, force: true });
-const commit = git(["commit-tree", tree, "-p", "HEAD", "-m", `chore: ${tag} 릴리스 사전 주입`,
-  "-m", `yetone/magpie ${upstream}에 ko/dict의 한국어 사전을 넣었다. 이 커밋은 태그에만 두었고 main에는 넣지 않았다.`]);
-git(["tag", tag, commit]);
-console.log(`${tag} -> ${commit.slice(0, 12)} (${files.map((f) => `${f.rel} ${f.keys}`).join(", ")})`);
-if (push) {
-  if (spawnSync("git", ["push", "origin", `refs/tags/${tag}`], { cwd: root, stdio: "inherit" }).status !== 0) fail(`pushing ${tag} failed: it is tagged here only`);
-  console.log(`pushed ${tag}: kargnas/magpie-releases builds it on its next check`);
-}
+const byVersion = (a, b) => a.localeCompare(b, "en", { numeric: true });
+const history = new Set(git("rev-list", "HEAD").split("\n"));
+const base = [...tags("https://github.com/yetone/magpie", "v*")]
+  .filter(([name, commit]) => /^v\d+\.\d+\.\d+$/.test(name) && history.has(commit))
+  .map(([name]) => name)
+  .sort(byVersion)
+  .at(-1);
+if (!base) stop(1, "HEAD holds no yetone/magpie version");
+
+const names = [...released.keys()].sort(byVersion);
+const last = names.findLast((name) => name.startsWith(`${base}-ko.`));
+const tag = `${base}-ko.${last ? Number(last.split("-ko.")[1]) + 1 : 1}`;
+if (names.length && byVersion(names.at(-1), tag) > 0) stop(1, `${names.at(-1)} is newer than ${tag}, which would never be published`);
+
+const guard = spawnSync("go", ["test", "-count=1", "-tags", "nogui", "-run", "Edition", "./internal/update", "./internal/plugin"], { cwd: root, stdio: "inherit" });
+if (guard.error) stop(1, `the Edition tests didn't run: ${guard.error.message}`);
+if (guard.status !== 0) stop(1, "installed apps would lose their updates: fix the tests above first");
+
+if (!args.length) stop(0, `${tag} is ready for ${head.slice(0, 12)}. This publishes it: node ko/release.mjs --push`);
+git("push", "origin", `${head}:refs/tags/${tag}`);
+console.log(`pushed ${tag}: kargnas/magpie-releases publishes it on its next run`);

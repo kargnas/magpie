@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/yetone/magpie/internal/agent"
+	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
@@ -18,7 +19,22 @@ import (
 // magpie serves, as magpie's own work (routed, masked and counted). A
 // test sets it to a fake.
 var draftAsk = func(ctx context.Context, model, system, user string) (string, error) {
-	return completeAs(served.Load(), gateway.OwnAgent, gateway.GroupDraftAgent, ctx, model, "", system, user)
+	return completeAs(served.Load(), gateway.OwnAgent, gateway.GroupDraftAgent, ctx, model, settings.Shared().GroupDraftEffort, system, user)
+}
+
+// draftEfforts are the reasoning levels of the model that drafts groups
+// now, and the one it is asked at when one is picked (GroupDraftEffort
+// fitted to them), for its pickers to offer: s's pick when magpie finds
+// it, else auto, Automatic's.
+func draftEfforts(s settings.Settings, auto string) ([]string, string) {
+	m := auto
+	if s.GroupDraft != "" && pickFound(s.GroupDraft) {
+		m = s.GroupDraft
+	}
+	if m == "" {
+		return nil, ""
+	}
+	return gateway.ModelEfforts(m), gateway.SideEffort(m, s.GroupDraftEffort)
 }
 
 // draftModel is the model a group is drafted with: the one the user
@@ -200,10 +216,22 @@ func groupPatternsRoute(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/groups/patterns", func(rw http.ResponseWriter, r *http.Request) {
 		var ask struct {
 			Patterns []string `json:"patterns"`
+			// Provider, from a provider's editor: its patterns are read
+			// over the models of its list the editor holds (Models), as
+			// its picks take them (provider.ProviderPatternModels)
+			Provider string `json:"provider"`
+			Models   []struct {
+				ID   string `json:"id"`
+				Free bool   `json:"free"`
+			} `json:"models"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&ask); err != nil {
 			fail(rw, err)
 			return
+		}
+		var listed []catalog.Model
+		for _, m := range ask.Models {
+			listed = append(listed, catalog.Model{ID: m.ID, Free: m.Free})
 		}
 		out := make([]patternSaid, 0, len(ask.Patterns))
 		for _, p := range ask.Patterns {
@@ -217,7 +245,13 @@ func groupPatternsRoute(mux *http.ServeMux) {
 				s.Refused, s.Error = "regexp", err.Error()
 			case clean != "":
 				s.Clean = clean
-				if m := provider.PatternModels(clean); m != nil {
+				if ask.Provider != "" {
+					if m, meant, mm := provider.ProviderPatternModels(ask.Provider, listed, clean); m != nil {
+						s.Models = m
+					} else {
+						s.Meant, s.MeantModels = meant, mm
+					}
+				} else if m := provider.PatternModels(clean); m != nil {
 					s.Models = m
 				} else {
 					s.Meant, s.MeantModels = provider.PatternMeant(clean)

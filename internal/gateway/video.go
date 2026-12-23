@@ -324,7 +324,7 @@ func Videomaker() string {
 // names when magpie can't make videos with it any more, so that
 // AutoVideomaker's makes them in its place, as DrawerMissing is Image
 // generation's. "" when none is named or it resolves.
-func VideomakerMissing() string { return VideomakerMissingOf(settings.Shared().VideoGen) }
+func VideomakerMissing() string { return VideomakerMissingOf(provider.HeldSettings().VideoGen) }
 
 // VideomakerMissingOf is v, a Video generation pick, when magpie can't
 // make videos with it: its provider is gone, off or decide-only, or no
@@ -507,6 +507,7 @@ func readFilming(r *http.Request) (filming, error) {
 		if err != nil {
 			return f, err
 		}
+		body = onceNamed(body)
 		var in struct {
 			Model           string          `json:"model"`
 			Prompt          string          `json:"prompt"`
@@ -1241,6 +1242,7 @@ func (s *Server) videosCreate(w http.ResponseWriter, r *http.Request) {
 			tries = t
 		}
 	}
+	f.Extra = heldExtra(r, tries, f.Extra)
 	call.To = provider.Chat
 	prompt := f.Prompt
 	var hits, extra maskHits
@@ -1302,8 +1304,10 @@ func (s *Server) videosCreate(w http.ResponseWriter, r *http.Request) {
 		side.tryAt(candidateOf(v.p, m.Model), at)(code, err)
 		// a group's next member is asked as a chat's would be: while this
 		// one can't make videos, its vendor fails, is out of quota or
-		// doesn't serve the model; a refusal of the request is the request's
-		if err == nil || ctx.Err() != nil || i+1 == len(tries) || !v.unfit && !retryable(code, []byte(err.Error())) {
+		// doesn't serve the model, or its moderation turned the prompt or
+		// images away (mediaRefused, #11111); any other refusal of the
+		// request is the request's
+		if err == nil || ctx.Err() != nil || i+1 == len(tries) || !v.unfit && !retryableOn(v.p, code, []byte(err.Error())) && !mediaRefused(code, err) {
 			break
 		}
 		skipped = append(skipped, m.Provider.ID+"/"+m.Model+": "+err.Error())
@@ -1316,10 +1320,12 @@ func (s *Server) videosCreate(w http.ResponseWriter, r *http.Request) {
 		if len(skipped) > 0 {
 			msg += " (tried first: " + call.Fallback + ")"
 		}
-		side.end(p, model, code, errors.New(msg), Usage{})
-		fail(code, msg)
+		code, err = agentLeft(r, code, errors.New(msg))
+		side.end(p, model, code, err, Usage{})
+		fail(code, err.Error())
 		return
 	}
+	code, err = agentLeft(r, code, err)
 	b, remote, custom, field, onKey := v.answer, v.remote, v.custom, v.field, v.onKey
 	call.Millis, call.Status = time.Since(start).Milliseconds(), code
 	var started map[string]any
@@ -1336,8 +1342,10 @@ func (s *Server) videosCreate(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		cost = mediaCost(p, model, start, filmUse(model, f))
 	}
-	appendUsage(r, usage.Record{RouteID: side.id(), Operation: "generate_content", Time: start, Agent: call.Agent, Via: call.Via, Provider: p.ID, Host: p.Where(), Model: model, Requested: call.Model, ProviderAccount: accountOf(p),
-		Millis: call.Millis, Status: call.Status, Session: sessionOf(r.Header), OwnCost: cost})
+	rec := usage.Record{RouteID: side.id(), Operation: "generate_content", Time: start, Agent: call.Agent, Via: call.Via, Provider: p.ID, Host: p.Where(), Model: model, Requested: call.Model, ProviderAccount: accountOf(p),
+		Millis: call.Millis, Status: call.Status, Session: sessionOf(r.Header), OwnCost: cost}
+	canceledOn(&rec, call.Status, err)
+	appendUsage(r, rec)
 	if err != nil {
 		call.Error = err.Error()
 		s.record(call)
@@ -1397,6 +1405,7 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 	ctx = provider.WithModel(ctx, p.ID, model)
 	// the provider's other keys to start the video on, when the first
 	// says it doesn't serve the model
+	var cand candidate
 	var keys []candidate
 	onKey := false
 	if !p.IsRemoteMagpie() && filmsCustom(p, model) {
@@ -1408,7 +1417,7 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 		if code != 0 {
 			return videoStart{p: p}, code, errors.New(msg)
 		}
-		p, keys = cs[0].p, cs[1:]
+		cand, p, keys = cs[0], cs[0].p, cs[1:]
 		// an Ark key's video is a task of that key's account: its id names
 		// the key, as a plan's does, and it is asked after there; an xAI
 		// key's request likewise
@@ -1422,7 +1431,7 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 		if code != 0 {
 			return videoStart{p: p}, code, errors.New(msg)
 		}
-		p, keys = cs[0].p, cs[1:]
+		cand, p, keys = cs[0], cs[0].p, cs[1:]
 		onKey = true
 	} else if filmsWorkBuddy(p) {
 		// on the plan's accounts as it draws (drawingAccounts): an
@@ -1433,7 +1442,7 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 			if code != 0 {
 				return videoStart{p: p}, code, errors.New(msg)
 			}
-			p, keys = cs[0].p, cs[1:]
+			cand, p, keys = cs[0], cs[0].p, cs[1:]
 		}
 		onKey = true
 	} else if !p.IsRemoteMagpie() && p.PlansMixed() {
@@ -1444,7 +1453,7 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 		if code != 0 {
 			return videoStart{p: p}, code, errors.New(msg)
 		}
-		p = cs[0].p
+		cand, p = cs[0], cs[0].p
 		onKey = true
 	} else if keyWho, held := accountHolds(r); held {
 		// held to some accounts (#905): sent on a key the calling key may
@@ -1454,6 +1463,9 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 		if p, ok = allowedKey(keyWho, p, model); !ok {
 			return videoStart{p: p}, 403, errors.New(keyAccountsError(keyWho, f.Model))
 		}
+	}
+	if cand.rest == "" {
+		cand = candidateOf(p, model)
 	}
 	v := videoStart{p: p, remote: p.IsRemoteMagpie(), onKey: onKey}
 	volcengine := arkFilms(p, model)
@@ -1519,10 +1531,23 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 	}
 	heardReply(ctx, p, nil)
 	b, code, err := s.sendWith(ctx, p, http.MethodPost, at, "application/json", body, true, extra)
-	// a key answering 404 that it doesn't serve the model hands it to the
-	// next (#1657), as a drawing does; the id names the key that started it
-	for ; err != nil && len(keys) > 0 && ctx.Err() == nil && (keyLacksModel(code, err) || minimax && minimaxLacksH3(b)); keys = keys[1:] {
-		p = keys[0].p
+	for {
+		if err == nil {
+			servedSideKey(cand)
+			break
+		}
+		suspended := false
+		if ctx.Err() == nil {
+			suspended = !cand.off && azureSuspended(cand, code)
+			s.restSuspendedSide(cand, code, err.Error())
+		}
+		// a key answering 404 that it doesn't serve the model, or an Azure
+		// key that just rested suspended (#10844), hands it to the next
+		// (#1657), as a drawing does; the id names the key that started it
+		if len(keys) == 0 || ctx.Err() != nil || !(keyLacksModel(code, err) || minimax && minimaxLacksH3(b) || suspended) {
+			break
+		}
+		cand, p, keys = keys[0], keys[0].p, keys[1:]
 		heardReply(ctx, p, nil)
 		b, code, err = s.sendWith(ctx, p, http.MethodPost, at, "application/json", body, true, extra)
 	}

@@ -1,5 +1,5 @@
 // Package update keeps magpie current. Builds are published as GitHub
-// releases of kargnas/magpie-releases; usemagpie.ai/api/latest describes the
+// releases of yetone/magpie-releases; usemagpie.ai/api/latest describes the
 // newest one: its version, notes, and every file with its SHA-256.
 //
 // The macOS app replaces its own bundle: the new zip is downloaded, checked
@@ -227,7 +227,7 @@ func Released(v string) bool {
 }
 
 // describe matches what git describe adds after a tag: commits since, hash.
-var describe = lazyre.New(`^\d+-g[0-9a-f]+`)
+var describe = lazyre.New(`(^|-)\d+-g[0-9a-f]+`)
 
 // Newer reports whether version a comes after b. A pre-release comes before
 // the release it leads up to.

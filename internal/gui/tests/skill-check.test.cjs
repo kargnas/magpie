@@ -6,7 +6,9 @@
 // What only is of note stays folded. A source's picks carry a tag that
 // shows its findings under the row without ticking it. A market card's
 // Add checks first: a skill that warns opens its sheet with the findings
-// instead of being added, a clean one is added at once. Every language,
+// instead of being added, a clean one is added at once (the list and the
+// source's picks are the tab's "In the library" part, the market its
+// Discover). Every language,
 // Chromium and WebKit, 520 wide. No backend: the API is faked
 // here, the findings as library.ScanSkill gives them for
 // internal/skillscan's testdata.
@@ -30,6 +32,13 @@ const DASH = {
   ],
 };
 const CLEAN = { findings: [] };
+// as its author gives it: what of it wasn't read is said after the rest
+const MARKET_DASH = { findings: [
+  ...DASH.findings.slice(0, 3),
+  { kind: "unread", level: "warn", file: "node_modules/", text: "3.4 MB" },
+  { kind: "unread", level: "warn", file: "scripts/all.js", text: "1.0 MB / 2.6 MB" },
+  DASH.findings[3],
+] };
 const items = [
   { id: "acme/dash/dash", name: "dash-kit", source: "acme/dash", skillId: "dash", installs: 900, description: "Dashboards" },
   { id: "acme/skills/pdf", name: "pdf-tools", source: "acme/skills", skillId: "pdf", installs: 1200, description: "PDFs" },
@@ -77,7 +86,7 @@ function serve(lang, calls) {
     if (url.pathname === "/api/library/check/market") {
       const { id } = req.postDataJSON();
       calls.push(["mkscan", id]);
-      return json(id === "dash" ? DASH : CLEAN);
+      return json(id === "dash" ? MARKET_DASH : CLEAN);
     }
     if (url.pathname === "/api/library/market/skill") {
       calls.push(["add", req.postDataJSON().id]);
@@ -108,6 +117,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await page.route("**/*", serve(lang, calls));
       await page.addInitScript(() => {
         localStorage.setItem("magpie.libTab", "skills");
+        localStorage.setItem("magpie.skillPart", "library");
         window.__opened = [];
         window.open = (u) => { window.__opened.push(u); return null; };
       });
@@ -156,6 +166,15 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await notes.click();
       assert.equal(await scan.locator(".lib-scanitem:not(.warn)").isVisible(), true);
       assert.equal(await sideways(), false, "the findings run past the dialog");
+      // on a phone's width too the findings and the file take the sheet's
+      // width, no more and no less
+      await page.setViewportSize({ width: 360, height: 760 });
+      assert.deepEqual(await ed.locator(".ebody").evaluate((b) => {
+        const s = getComputedStyle(b), w = b.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        return [...b.querySelectorAll(":scope > .lib-scan, :scope > .lib-scanbox, :scope > .lib-skillbody")].filter((e) => Math.abs(e.getBoundingClientRect().width - w) > 1)
+          .map((e) => `${e.className}: ${Math.round(e.getBoundingClientRect().width)}px in ${w}`);
+      }), []);
+      await page.setViewportSize({ width: 520, height: 760 });
       // a finding's place opens that file
       await scan.locator(".lib-scanat", { hasText: ".bin/setup.sh:2" }).click();
       await page.waitForFunction(() => document.querySelector("#modal .lib-filepick")?.textContent.includes(".bin/setup.sh"));
@@ -200,8 +219,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await ptag.click();
       await under.waitFor({ state: "detached" });
 
-      // a market repository's picker: warning tags show the false-positive
-      // reminder and feedback link right away, before any tag is clicked
+      // a market repository's picker, in the tab's Discover part: warning
+      // tags show the false-positive reminder and feedback link right away,
+      // before any tag is clicked
+      await view.locator('.lib-skillparts .opt[data-seg="discover"]').click();
+      await view.locator('.mk[data-market="skills"]').waitFor();
+      assert.equal(await row("dash").count(), 0, "the library's list beside the market");
       await view.locator('.mk[data-market="skills"] .mk-card[data-id="repo:acme/pack"]').click();
       const repo = page.locator("#modal .mk-reposheet");
       const rtag = repo.locator(".lib-pick", { hasText: "dash" }).locator(".lib-scantag");
@@ -226,7 +249,13 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await card("acme/dash/dash").locator(".mk-add").click();
       const sheet = page.locator("#modal .mk-sheet");
       await sheet.locator(".lib-scan").waitFor();
-      assert.equal(await sheet.locator(".lib-scanitem.warn").count(), 3);
+      assert.equal(await sheet.locator(".lib-scanitem.warn").count(), 5);
+      // and what of it the check didn't read, with how much there is
+      const unread = sheet.locator(".lib-scanitem.warn", { has: page.locator(".lib-scankind", { hasText: new RegExp(`^${w("Not fully checked")}$`) }) });
+      assert.deepEqual(await unread.locator(".lib-scanat").allTextContents(), ["node_modules/", "scripts/all.js"]);
+      assert.deepEqual(await unread.locator(".lib-scantext").allTextContents(), ["3.4 MB", "1.0 MB / 2.6 MB"]);
+      if (lang !== "en") assert.notEqual(w("Not fully checked"), "Not fully checked");
+      assert.equal(await sideways(), false, "what wasn't read runs past the dialog");
       assert.equal(calls.filter((c) => c[0] === "mkscan" && c[1] === "dash").length, 1, "re-checked a market skill already checked on Add");
       assert.equal(calls.filter((c) => c[0] === "add").length, 0, "added a skill that warns");
       await page.keyboard.press("Escape");

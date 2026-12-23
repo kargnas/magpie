@@ -25,7 +25,7 @@ func Pick(pref string, system func() string) string {
 		return "ja"
 	case strings.HasPrefix(sys, "de"):
 		return "de"
-	case sys == "ko" || strings.HasPrefix(sys, "ko-") || strings.HasPrefix(sys, "ko.") || strings.HasPrefix(sys, "ko@"):
+	case strings.HasPrefix(sys, "ko"):
 		return "ko"
 	}
 	return "en"

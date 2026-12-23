@@ -270,16 +270,21 @@ func TestT3CodeHomeAndInstance(t *testing.T) {
 // that Claude Code can send, medium chosen first, else the lowest (KevinXC
 // on Discord: every model ran at medium with no way to change it), and a
 // model that thinks at some level a Thinking switch, on at first, as T3's
-// own Claude Haiku has; neither for a model with no such level.
+// own Claude Haiku has; neither for a model with no such level. One Claude
+// Code is told takes xhigh (it reaches xhigh, or max without it) has T3's
+// Ultracode switch too, off at first, a routing group as another vendor's
+// model: T3 sends the switch only for a model that shows it. A Claude
+// model Claude Code has no xhigh for (Opus 4.6) has none, nor a model that
+// stops at high.
 func TestT3CodeEfforts(t *testing.T) {
 	type opt struct {
 		id  string
 		def bool
 	}
-	pick := func(id string, efforts []string) ([]opt, bool) {
+	pick := func(id string, efforts []string) ([]opt, bool, bool) {
 		c := t3Capabilities(id, efforts)
 		if c == nil {
-			return nil, false
+			return nil, false, false
 		}
 		raw, _ := json.Marshal(c)
 		var caps struct {
@@ -294,7 +299,7 @@ func TestT3CodeEfforts(t *testing.T) {
 		}
 		json.Unmarshal(raw, &caps)
 		var out []opt
-		thinking := false
+		thinking, ultracode := false, false
 		for _, d := range caps.OptionDescriptors {
 			switch {
 			case d.ID == "effort" && d.Type == "select" && out == nil:
@@ -306,28 +311,33 @@ func TestT3CodeEfforts(t *testing.T) {
 				}
 			case d.ID == "thinking" && d.Type == "boolean" && d.Label == "Thinking" && d.CurrentValue != nil && *d.CurrentValue && !thinking:
 				thinking = true
+			case d.ID == "ultracode" && d.Type == "boolean" && d.Label == "Ultracode" && d.CurrentValue == nil && !ultracode:
+				ultracode = true
 			default:
 				t.Fatalf("%s: %s", id, raw)
 			}
 		}
-		return out, thinking
+		return out, thinking, ultracode
 	}
 	for _, c := range []struct {
 		id       string
 		efforts  []string
 		want     []opt
 		thinking bool
+		ultra    bool
 	}{
-		{"codex/gpt-6", []string{"none", "minimal", "low", "medium", "high", "xhigh"}, []opt{{"low", false}, {"medium", true}, {"high", false}, {"xhigh", false}}, true},
-		{"ds/deepseek-v4", []string{"high", "max"}, []opt{{"high", true}, {"max", false}}, true},
-		{"claude/claude-opus-4-6", []string{"low", "medium", "high", "xhigh", "max"}, []opt{{"low", false}, {"medium", true}, {"high", false}, {"max", false}}, true},
-		{"claude/claude-haiku-4-5", []string{"low", "medium", "high"}, nil, true},
-		{"glm/glm-4.6", []string{"none", "minimal"}, nil, true},
-		{"glm/glm-4.6", []string{"none"}, nil, false},
-		{"glm/glm-4.6", nil, nil, false},
+		{"codex/gpt-6", []string{"none", "minimal", "low", "medium", "high", "xhigh"}, []opt{{"low", false}, {"medium", true}, {"high", false}, {"xhigh", false}}, true, true},
+		{"ds/deepseek-v4", []string{"high", "max"}, []opt{{"high", true}, {"max", false}}, true, true},
+		{"group/smart", []string{"low", "medium", "high", "xhigh", "max"}, []opt{{"low", false}, {"medium", true}, {"high", false}, {"xhigh", false}, {"max", false}}, true, true},
+		{"group/small", []string{"low", "medium", "high"}, []opt{{"low", false}, {"medium", true}, {"high", false}}, true, false},
+		{"claude/claude-opus-4-6", []string{"low", "medium", "high", "xhigh", "max"}, []opt{{"low", false}, {"medium", true}, {"high", false}, {"max", false}}, true, false},
+		{"claude/claude-haiku-4-5", []string{"low", "medium", "high"}, nil, true, false},
+		{"glm/glm-4.6", []string{"none", "minimal"}, nil, true, false},
+		{"glm/glm-4.6", []string{"none"}, nil, false, false},
+		{"glm/glm-4.6", nil, nil, false, false},
 	} {
-		if got, thinking := pick(c.id, c.efforts); !slices.Equal(got, c.want) || thinking != c.thinking {
-			t.Errorf("%s %v: %v thinking %v, want %v thinking %v", c.id, c.efforts, got, thinking, c.want, c.thinking)
+		if got, thinking, ultra := pick(c.id, c.efforts); !slices.Equal(got, c.want) || thinking != c.thinking || ultra != c.ultra {
+			t.Errorf("%s %v: %v thinking %v ultracode %v, want %v thinking %v ultracode %v", c.id, c.efforts, got, thinking, ultra, c.want, c.thinking, c.ultra)
 		}
 	}
 }

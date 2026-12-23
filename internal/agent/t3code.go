@@ -20,7 +20,8 @@ package agent
 // the token Claude Code is routed with, so its requests are Claude Code's
 // to the gateway, tiers and all), every magpie model one of its custom
 // models, a 1M one marked [1m] as magpie marks it for Claude Code, with
-// a Reasoning pick of the levels it takes and a Thinking switch
+// a Reasoning pick of the levels it takes, an Ultracode switch where
+// Claude Code is told it takes xhigh and a Thinking switch
 // (t3Capabilities). It is
 // magpie's alone: the user's own instances, their custom models and T3's
 // other keys stay as they are, and off takes only it out. A binary path or
@@ -437,7 +438,12 @@ var t3EffortLabels = map[string]string{"low": "Low", "medium": "Medium", "high":
 // whatever Claude Code took (KevinXC on Discord). Reasoning is the levels
 // of Claude Code's the model takes, medium chosen first as on T3's own
 // Claude models (else the lowest); T3 hands the level to Claude Code as it
-// is, which sends it to the gateway. Thinking, on at first, is the switch
+// is, which sends it to the gateway. Ultracode, off at first, is the switch
+// T3 makes for its own Claude models, for a model Claude Code is told takes
+// xhigh (claudeCapabilities), a routing group or another vendor's too: T3
+// sends Claude Code the switch only for a model that shows it, so without
+// one Ultracode couldn't be turned on there, though Claude Code would take
+// it. Thinking, on at first, is the switch
 // T3's own Claude Haiku has, for a model that thinks at some level: T3 sets
 // Claude Code's alwaysThinkingEnabled by it, and Claude Code's requests with
 // thinking off ask the gateway with none. nil for a model with neither.
@@ -458,6 +464,11 @@ func t3Capabilities(id string, efforts []string) map[string]any {
 		}
 		def["isDefault"] = true
 		descriptors = append(descriptors, map[string]any{"id": "effort", "label": "Reasoning", "type": "select", "options": options})
+		// xhigh as Claude Code is told of it (claudeCapabilities): a model
+		// that reaches max without it has it too
+		if contains(claudeEffortsFor(id), "xhigh") && (contains(efforts, "xhigh") || contains(efforts, "max")) {
+			descriptors = append(descriptors, map[string]any{"id": "ultracode", "label": "Ultracode", "type": "boolean"})
+		}
 	}
 	if slices.ContainsFunc(efforts, func(l string) bool { return l != "none" }) {
 		descriptors = append(descriptors, map[string]any{"id": "thinking", "label": "Thinking", "type": "boolean", "currentValue": true})

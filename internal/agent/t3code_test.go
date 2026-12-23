@@ -306,6 +306,7 @@ func TestT3CodeEfforts(t *testing.T) {
 				}
 			case d.ID == "thinking" && d.Type == "boolean" && d.Label == "Thinking" && d.CurrentValue != nil && *d.CurrentValue && !thinking:
 				thinking = true
+			case d.ID == "ultracode":
 			default:
 				t.Fatalf("%s: %s", id, raw)
 			}

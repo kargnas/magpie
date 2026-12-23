@@ -458,6 +458,7 @@ func t3Capabilities(id string, efforts []string) map[string]any {
 		}
 		def["isDefault"] = true
 		descriptors = append(descriptors, map[string]any{"id": "effort", "label": "Reasoning", "type": "select", "options": options})
+		descriptors = append(descriptors, t3Ultracode(id, efforts)...)
 	}
 	if slices.ContainsFunc(efforts, func(l string) bool { return l != "none" }) {
 		descriptors = append(descriptors, map[string]any{"id": "thinking", "label": "Thinking", "type": "boolean", "currentValue": true})

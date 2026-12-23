@@ -1,6 +1,6 @@
 # kargnas/magpie가 원본과 다른 점
 
-`kargnas/magpie`의 `main`은 [yetone/magpie](https://github.com/yetone/magpie)의 `main`에, 설치된 앱이 계속 스스로 업데이트하는 데 필요한 변경만 얹은 브랜치입니다. 원본과 다른 점은 모두 아래 목록에 있습니다. 그 밖의 코드에는 원본의 `AGENTS.md`, `LESSONS.md`, `docs/`가 그대로 적용됩니다.
+`kargnas/magpie`의 `main`은 [yetone/magpie](https://github.com/yetone/magpie)의 `main`에, 설치된 앱이 계속 스스로 업데이트하는 데 필요한 변경과 원본에 아직 없는 수정을 얹은 브랜치입니다. 원본과 다른 점은 모두 아래 목록에 있습니다. 그 밖의 코드에는 원본의 `AGENTS.md`, `LESSONS.md`, `docs/`가 그대로 적용됩니다.
 
 - 운영 브랜치: main
 - 받는 대상: upstream/main
@@ -46,6 +46,17 @@
 - 구현: `internal/gui/webview2.go`의 `webView2FailedNotice`입니다.
 - 원본 이슈·PR 검색(2026-12-23): `WebView2 Korean`과 `webView2FailedNotice`로 찾은 것 가운데 이 문구를 다룬 것은 없습니다.
 - 확인: `grep -Fq 'magpie 창을 열지 못했어요' internal/gui/webview2.go`가 성공합니다.
+
+### 라우팅 모델의 Ultracode
+
+- 목적: zgap이나 라우팅 그룹의 모델(`zgap/…`, `group/…`, `auto/…`)로 Claude Code를 쓸 때도 Ultracode가 켜지게 합니다. 원본이 같은 수정을 넣으면 그 부분을 뺍니다.
+- 구현: 세 곳입니다. 새 코드는 `internal/agent/ultracode.go`와 `internal/gateway/ultracode.go`에 있고, 원본 파일은 곳마다 한 줄만 고쳤습니다.
+  - `internal/agent/t3code.go`의 `t3Capabilities`가 `t3Ultracode`를 불러, magpie가 T3 Code에 만드는 인스턴스의 모델에 Ultracode 스위치를 붙입니다. T3 Code는 스위치가 보이는 모델에만 값을 보냅니다. 스위치가 붙는 모델은 Claude Code에 `xhigh_effort`를 알리는 모델(`claudeCapabilities`)과 같습니다.
+  - `internal/agent/rewire.go`의 `setAgain`이 게이트웨이 주소가 바뀔 때 `capsRecord`로 끝나는 기록도 새 값으로 남깁니다. 이전 값으로 되돌리면 magpie가 쓴 `CLAUDE_CODE_MODEL_CAPABILITIES`가 사용자의 값으로 읽혀서, 그 뒤에 추가한 모델이 목록에 들어가지 않습니다.
+  - `internal/gateway/claude_subscription.go`의 `taskOrAgentMsg`가 `ultracodeSwitched`도 찾습니다. 도구를 중단한 직후에 Ultracode를 켜거나 끄면 Claude Code가 보내는 안내문을, Claude 구독으로 도는 실행에 전합니다.
+- 테스트: `internal/agent/ultracode_test.go`와 `internal/gateway/ultracode_test.go`입니다. 원본의 `TestT3CodeEfforts`(`internal/agent/t3code_test.go`)는 모르는 항목을 만나면 실패하므로, 스위치를 지나치는 한 줄만 넣었습니다.
+- 원본 이슈·PR 검색(2026-12-24): `ultracode`, `"T3 Code" ultracode`, `CLAUDE_CODE_MODEL_CAPABILITIES`로 찾았습니다. #4601(T3 Code에서 magpie의 모델에 Ultracode가 없음)이 열려 있습니다. 12월 23일에 댓글로 올라온 패치는 Claude 이름의 모델에만 Reasoning 선택지로 넣으므로 `group/…` 모델은 다루지 않습니다. 원본이 #4601을 고치면 스위치가 두 번 생기지 않는지 확인하고 `t3Ultracode`를 뺍니다. 나머지 두 곳을 다룬 이슈나 PR은 없습니다.
+- 확인: `go test -tags nogui -run 'TestT3CodeUltracodeSwitch|TestPortMoveKeepsClaudeCapabilities|TestT3CodeEfforts' ./internal/agent`와 `go test -tags nogui -run TestClaudeUltracodeSwitchGoesOnWithTheResults ./internal/gateway`가 통과합니다.
 
 ### 릴리스 도구와 저장소 첫 화면
 

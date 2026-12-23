@@ -17,6 +17,10 @@ import (
 // attests these builds and keeps the Stable and Daily picks.
 const editionReleases = "kargnas/magpie-releases"
 
+// DownloadPage is where a user gets one of these builds by hand. Site, which
+// yetone/magpie names there, has only yetone/magpie's.
+const DownloadPage = "https://github.com/" + editionReleases + "/releases/latest"
+
 // signingKeys are the public halves (base64, raw 32 bytes) of the keys a
 // release may be signed with: release CI's, then one kept offline, which
 // can sign the release that brings a new CI key.

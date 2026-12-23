@@ -20,7 +20,7 @@
 ### 업데이트를 받는 곳과 서명 키
 
 - 목적: 설치된 앱은 kargnas/magpie-releases의 릴리스만 받습니다. 원본의 값으로 돌아가면 앱이 업데이트를 받지 못하거나 거부하므로, 설치된 앱이 있는 동안 유지합니다.
-- 구현: 값은 `internal/update/edition.go`에 모여 있습니다. `fallback.go`(릴리스와 채널 저장소), `attest.go`(빌드 증명 저장소), `signed.go`(서명 키), `source.go`(출처 고정), `notes.go`(릴리스 페이지)가 그 값을 씁니다. usemagpie.ai는 원본의 빌드를 안내하므로 출처를 GitHub로 고정했습니다. `internal/cli/update_cli.go`는 고정된 출처를 말하고, 설정 화면은 `internal/gui/api.go`의 `updateSourcePinned`를 받아 `internal/gui/assets/updatesource.js`에서 업데이트 소스를 고르는 줄을 숨깁니다.
+- 구현: 값은 `internal/update/edition.go`에 모여 있습니다. `fallback.go`(릴리스와 채널 저장소), `attest.go`(빌드 증명 저장소), `signed.go`(서명 키), `source.go`(출처 고정), `notes.go`(릴리스 페이지)가 그 값을 씁니다. usemagpie.ai는 원본의 빌드를 안내하므로 출처를 GitHub로 고정했습니다. `internal/cli/update_cli.go`는 고정된 출처를 말하고, 설정 화면은 `internal/gui/api.go`의 `updateSourcePinned`를 받아 `internal/gui/assets/updatesource.js`에서 업데이트 소스를 고르는 줄을 숨기고 GitHub에서 받는다고 말합니다. 직접 내려받으라고 안내하는 오류 문구(`blocked.go`, `update_cli.go`)는 usemagpie.ai 대신 이 저장소의 릴리스(`DownloadPage`)를 가리킵니다.
 - 서명 키: 첫 번째는 `release.yml`이 서명하는 키이고, 두 번째는 오프라인에 보관하는 예비 키입니다. 키를 바꾸는 릴리스는 설치된 앱이 이미 믿는 키로 서명해야 하므로 두 키를 한 번에 바꾸지 않습니다.
 - 테스트: `internal/update/edition_test.go`가 원본의 테스트에는 원본의 값을 돌려주고, 이 저장소의 값은 따로 검사합니다. 원본이 자기 저장소 주소나 앱 식별자를 다른 파일에 새로 적어도 `TestEditionIsNamedEverywhere`가 실패합니다. `testdata/signed-sample.sig`와 `signed-sample-backup.sig`는 두 키로 서명한 표본입니다.
 - 원본 이슈·PR 검색(2026-12-23): `update source fork`, `signing key fork`, `releaseRepo`는 0건입니다. #6263(업데이트 출처를 사용자가 정하기)은 열려 있지만 빌드에 고정하는 기능은 아닙니다. #6347(Sigstore 루트가 바뀌면 설치된 앱이 업데이트를 모두 거부하는 문제)은 이 저장소의 앱에도 해당합니다.

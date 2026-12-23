@@ -3,6 +3,7 @@ package update
 import (
 	"crypto/ed25519"
 	"encoding/base64"
+	"errors"
 	"io/fs"
 	"os"
 	"path"
@@ -160,6 +161,23 @@ func TestEditionIsNamedEverywhere(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// A user sent to yetone/magpie's download would leave these builds' updates.
+func TestEditionDownloadPage(t *testing.T) {
+	for _, err := range []error{errIntegrityPolicy, errors.New("it quit")} {
+		if said := (&BlockedError{Err: err}).Error(); !strings.Contains(said, DownloadPage) || strings.Contains(said, Site) {
+			t.Errorf("a build that can't start says %q", said)
+		}
+	}
+	const cli = "../cli/update_cli.go"
+	b, err := os.ReadFile(cli)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "update.Site") {
+		t.Errorf("%s names update.Site, want update.DownloadPage", cli)
 	}
 }
 
